@@ -265,7 +265,7 @@ body{overflow-x:hidden}
    au-dessus des tuiles et de la carte des horaires de Chabbat, sans jamais les recouvrir. Un appui ouvre l'aperçu de la cagnotte. */
 .urgsec{position:relative;z-index:6;margin-top:-62px;padding:0;text-align:center}.urgsec[hidden]{display:none}
 .urgh{display:inline-block;margin:0 0 8px;padding:4px 14px;border-radius:99px;background:#164c52;color:#f6e094;font-size:10.5px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;box-shadow:0 4px 12px rgba(14,52,58,.35),inset 0 0 0 1px rgba(246,224,148,.45)}
-.pillgold{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 24px;border-radius:99px;background:linear-gradient(180deg,#f3e08f 0%,#e8d078 40%,#d0a848 100%);border:1.5px solid #e8d078;color:#1b2b2d!important;font:700 14px/1.2 Cinzel,Georgia,serif!important;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25);animation:none;cursor:pointer}
+.pillgold{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 24px;border-radius:99px;background:linear-gradient(180deg,#f3e08f 0%,#e8d078 40%,#d0a848 100%);border:1.5px solid #e8d078;color:#1b2b2d!important;font:700 14px/1.2 'EmouFr','EmouHe','Inter',Georgia,serif!important;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25);animation:none;cursor:pointer}
 .pillgold *{font-family:inherit!important}.pillgold .h{font:900 20px/1 EmouHe,"Frank Ruhl Libre","Times New Roman",serif!important}
 .pillgold:hover{background:linear-gradient(180deg,#fbeba8 0%,#f0dc8a 40%,#dcb856 100%);border-color:#f0dc8a}.pillgold:active{transform:scale(.97)}
 .urgl.urgclub{justify-content:flex-start!important}
@@ -633,17 +633,17 @@ html body .parole .rebbe cite{display:flex;align-items:center;justify-content:ce
 </style>
 <link rel="stylesheet" href="/mobile.css?v=9">
 <link rel="stylesheet" href="/fade.css?v=3">
-<link rel="stylesheet" href="/typo.css?v=75">
+<link rel="stylesheet" href="/typo.css?v=76">
 <script src="/typo.js?v=5" defer></script>
 <script src="/apercu-video.js?v=2" defer></script>
 <script src="/geoloc.js?v=1" defer></script>
-<script src="/hanouka-annonce.js?v=44" defer></script>
-<script src="/club-bandeau.js?v=6" defer></script>
+<script src="/hanouka-annonce.js?v=45" defer></script>
+<script src="/club-bandeau.js?v=7" defer></script>
 <script src="/bandeau-actus.js?v=14" defer></script>
-<script src="/ecrire-rabbi.js?v=34" defer></script>
+<script src="/ecrire-rabbi.js?v=35" defer></script>
 <script src="/partager.js?v=1" defer></script>
 <script>/* apercuscroll : en aperçu jeudi, descend vers la carte des horaires */if(/apercu=jeudi/.test(location.search))addEventListener("load",function(){setTimeout(function(){var c=document.getElementById("paracha");if(c)window.scrollTo(0,Math.max(0,c.getBoundingClientRect().top+scrollY-170))},1200)})</script>
-<script src="/wa-bouton.js?v=2" defer></script>
+<script src="/wa-bouton.js?v=3" defer></script>
 <!-- seo:start -->
 <link rel="canonical" href="https://www.emounateha.fr/">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
@@ -668,7 +668,7 @@ html body .parole .rebbe cite{display:flex;align-items:center;justify-content:ce
 <script src="/consentement.js?v=4"></script>
 <script src="/attribution.js?v=2" defer></script>
 <link rel="preload" href="/polices/cinzel-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/ecriture.css?v=20">
+<link rel="stylesheet" href="/ecriture.css?v=21">
 <style id="chabbat-ligne">
 /* Chabbat : bandeau fin — « Chabbat Toledot · תולדות » · entrée · sortie · ville (ville selon la position, modifiable).
    Ordinateur : une ligne. Téléphone : deux lignes serrées (nom en haut, heures et ville en dessous), jamais de débordement. */
@@ -678,7 +678,7 @@ html body .parole .rebbe cite{display:flex;align-items:center;justify-content:ce
 #paracha .parcard>div.pt,#paracha .parcard>div.pc{flex:0 0 auto}
 #paracha .pk svg,#paracha .pk .plab,#paracha .pc .plab,#parinday,#paroutday,#parnote,#paracha .parall,#paracha #geowarn{display:none!important}
 #paracha .pk>div{display:flex!important;flex-direction:row!important;align-items:baseline;gap:8px;min-width:0}
-#paracha #parname{font-family:'Cinzel',Georgia,serif;font-weight:800;font-size:15px;line-height:1.25;color:var(--teal);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#paracha #parname{font-family:'EmouFr','EmouHe','Inter',Georgia,serif;font-weight:800;font-size:15px;line-height:1.25;color:var(--teal);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #paracha #parname::before{content:"Chabbat ";font-weight:800;color:#c4a24a}
 /* placé juste sous la banderole d'actualités, avant les cagnottes */
 #paracha.parsec{margin:-108px 0 0!important;padding:0 14px 20px!important;position:relative;z-index:6}
@@ -689,9 +689,9 @@ html body .parole .rebbe cite{display:flex;align-items:center;justify-content:ce
 #paracha #parheb{display:inline!important;font-family:'Frank Ruhl Libre','EmouHe','David',serif;font-weight:700;font-size:17px;line-height:1.2;color:var(--teal);margin:0;white-space:nowrap}
 #paracha #parheb:empty{display:none!important}
 #paracha .pt .plab{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--mut);white-space:nowrap}
-#paracha .pt b{font-family:'Cinzel',Georgia,serif;font-weight:800;font-size:15px;line-height:1.2;margin:0;color:var(--teal);white-space:nowrap}
+#paracha .pt b{font-family:'EmouFr','EmouHe','Inter',Georgia,serif;font-weight:800;font-size:15px;line-height:1.2;margin:0;color:var(--teal);white-space:nowrap}
 #paracha .citysel{margin:0;padding:0 18px 0 6px;border:0;background:none;border-radius:99px}
-#paracha .citysel select{font-family:'Cinzel',Georgia,serif;font-weight:800;font-size:14px;line-height:1.2;color:#c4a24a;text-align:center;text-align-last:center;padding-right:0;width:auto;max-width:150px;field-sizing:content;text-overflow:ellipsis}
+#paracha .citysel select{font-family:'EmouFr','EmouHe','Inter',Georgia,serif;font-weight:800;font-size:14px;line-height:1.2;color:#c4a24a;text-align:center;text-align-last:center;padding-right:0;width:auto;max-width:150px;field-sizing:content;text-overflow:ellipsis}
 #paracha .citysel .chev{right:4px;font-size:11px}
 @media(max-width:640px){
   #paracha .parcard{display:flex!important;flex-wrap:wrap!important;justify-content:center;align-items:center;row-gap:2px;width:100%;max-width:100%;min-height:0;padding:6px 12px;border-radius:22px!important}
@@ -765,7 +765,7 @@ body>header,body>section,body>footer,body>main,body>.parmailwrap{overflow-x:clip
    /* pas overflow:hidden : il laissait un trait d'un pixel en bas de l'en-tête sur Safari */
 /* ville : le nom est un simple texte (largeur exacte partout, Safari compris) ; la liste déroulante, invisible, est posée dessus */
 #paracha .citysel{position:relative;display:inline-flex!important;align-items:center;white-space:nowrap}
-#paracha .citysel .cityname{font-family:'Cinzel',Georgia,serif;font-weight:800;font-size:14px;line-height:1.2;color:#c4a24a;text-decoration:underline dotted #c4a24a;text-underline-offset:3px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+#paracha .citysel .cityname{font-family:'EmouFr','EmouHe','Inter',Georgia,serif;font-weight:800;font-size:14px;line-height:1.2;color:#c4a24a;text-decoration:underline dotted #c4a24a;text-underline-offset:3px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 #paracha .citysel select{position:absolute!important;inset:-6px -4px!important;width:calc(100% + 8px)!important;max-width:none!important;height:calc(100% + 12px);opacity:0;font-size:16px!important;cursor:pointer;padding:0!important}
 /* téléphone : grille fixe, 2 lignes garanties — nom en haut ; entrée | sortie | ville en dessous, sur une seule ligne */
 @media(max-width:640px){

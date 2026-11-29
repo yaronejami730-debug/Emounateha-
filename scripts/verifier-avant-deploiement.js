@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* PORTE DE DÉPLOIEMENT — à lancer AVANT tout déploiement (voir DEPLOIEMENT.md).
    Lance toute la batterie de tests des paiements (serveurs jetables, Stripe TEST, aucun vrai paiement, aucun vrai mail),
-   le contrôle de chaque page sur chaque téléphone, le contrôle de rapidité et la veille Légifrance.
+   le contrôle de chaque page sur chaque téléphone, le contrôle de rapidité, le contrôle des polices et la veille Légifrance.
    Si TOUT passe et que l'arbre git est propre, écrit le laissez-passer `.deploiement-verifie` (commit + date).
    Au moindre échec ou doute : pas de laissez-passer, code de sortie 1, on ne déploie pas.
 
@@ -91,6 +91,18 @@ async function affichagePuisRapidite() {
   else total += oks.length;
 }
 
+/* 5. Règle n° 6 : polices. Le français dans la même police que « Émounatéha » de l'accueil, l'hébreu dans la même police que « אמונתך »,
+      sur chaque page du site, la page de don et l'espace donateur (police RÉELLEMENT affichée, demandée à Chrome). */
+let lignePolices = '';
+async function polices() {
+  const r = await lancer([path.join(__dirname, 'verifier-polices.js')], RACINE, 300000);
+  garder('polices', r.sortie);
+  const kos = r.sortie.split('\n').filter(l => /^KO /.test(l)), oks = r.sortie.split('\n').filter(l => /^ok /.test(l)), bon = r.code === 0 && !kos.length && oks.length > 0;
+  lignePolices = (bon ? ' PASSE ' : ' ÉCHEC ') + 'polices (français / hébreu)'.padEnd(28) + oks.length + ' pages ok, ' + kos.length + ' KO  (' + r.s + ' s)';
+  if (!bon) { problemes.push('polices : ' + (oks.length + kos.length === 0 ? 'le contrôle ne tourne pas (c\'est un échec)' : kos.length + ' page(s) avec une autre police') + ' — voir node scripts/verifier-polices.js'); lignePolices += '\n' + r.sortie.split('\n').filter(l => /^KO |→|ECHEC|DÉLAI/.test(l)).slice(0, 12).map(l => '       ' + l.trim()).join('\n'); }
+  else total += oks.length;
+}
+
 /* 4. Veille légale des reçus CERFA sur Légifrance (API PISTE). Changement → mail d'alerte à l'association, la porte reste ouverte.
       Identifiants PISTE absents → avertissement (décision de Yarone du 29 nov 2026). Identifiants présents mais contrôle impossible → porte fermée. */
 let ligneLegifrance = '';
@@ -103,10 +115,10 @@ async function legifrance() {
 
 (async () => {
   console.log('Porte de déploiement : ' + fichiers.length + ' fichiers de tests de paiement, contrôle des téléphones, rapidité, veille Légifrance' + (SERIE ? ' (en série)' : ' (en parallèle)') + '\n');
-  if (SERIE) { await paiements(); await affichagePuisRapidite(); await legifrance(); }
-  else await Promise.all([paiements(), affichagePuisRapidite(), legifrance()]);
+  if (SERIE) { await paiements(); await affichagePuisRapidite(); await polices(); await legifrance(); }
+  else await Promise.all([paiements(), affichagePuisRapidite().then(polices), legifrance()]);   // polices après la rapidité (mesures au calme)
   libererPorts();
-  console.log(lignesAffichage + '\n' + lignesRapidite + '\n' + ligneLegifrance);
+  console.log(lignesAffichage + '\n' + lignesRapidite + '\n' + lignePolices + '\n' + ligneLegifrance);
   const duree = Math.round((Date.now() - DEBUT) / 1000);
   console.log('\nSorties complètes : ' + JOURNAUX);
   console.log('\n' + total + ' contrôles, ' + echecs + ' en échec — porte passée en ' + Math.floor(duree / 60) + ' min ' + (duree % 60) + ' s');

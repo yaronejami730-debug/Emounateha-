@@ -87,6 +87,15 @@ De « je lance la porte » à « le site en ligne est contrôlé » : **10 minut
 - **Interdit de gagner du temps en retirant ou en allégeant un contrôle.** Si la porte dépasse 6 minutes, on cherche ce qui a ralenti (`--serie` relance tout l'un après l'autre pour repérer un test instable) et on prévient Yarone.
 - Les deux déploiements Vercel (site et dons) se lancent en même temps.
 
+### Règle n° 6 — Les mêmes polices partout (Yarone, 29 nov 2026)
+- **Français** : toujours la police du mot « Émounatéha » en français sur l'accueil (aujourd'hui **Cinzel**, déclarée dans le site sous le nom `EmouFr`, fichier `/polices/cinzel-latin*.woff2`).
+- **Hébreu** : toujours la police de « אמונתך » sur l'accueil (aujourd'hui **Frank Ruhl Libre**, nom `EmouHe`, fichier `/polices/frankruhl-hebrew.woff2`).
+- Sur **chaque page du site, la page de don et l'espace donateur**, textes chargés compris (Houmach, Rachi, Tanya…).
+- Seules exceptions : chiffres, €, %, @, adresses e-mail, sites et téléphones (police Inter : la police française n'a pas de chiffres) ; symboles (→, ♥, ✉) et emojis.
+- Dans le CSS, ne jamais écrire `font-family: 'Cinzel'` ou `'Frank Ruhl Libre'` seuls : ces noms n'existent pas sur le site, le navigateur prend alors Georgia ou Times. Toujours `'EmouFr','EmouHe','Inter',…`.
+- Contrôle automatique lancé par la porte : `node scripts/verifier-polices.js`. Il relève la police de l'accueil, puis demande à Chrome la police **réellement affichée** pour chaque texte de chaque page. La page Torah reçoit un Houmach d'essai avec Rachi pour contrôler aussi ces textes. Un seul texte dans une autre police = KO = pas de déploiement.
+- Le CRM (back-office) n'est pas concerné.
+
 ### Au moindre doute
 On ne déploie pas, on appelle Yarone et on explique.
 

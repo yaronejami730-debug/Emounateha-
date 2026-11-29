@@ -7,7 +7,7 @@ css.textContent=
 '#clband{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:nowrap;padding:7px 14px;background:#123f45;color:#fff;font:600 13px/1.2 Inter,system-ui,sans-serif;text-align:center;text-decoration:none;position:sticky;top:0;z-index:119;box-shadow:0 2px 10px rgba(10,40,45,.18)}'+
 '#hnband+#clband{border-top:1px solid rgba(228,205,138,.35)}'+   /* filet seulement sous le bandeau de fête : en haut de page, rien ne doit couper la zone de l\'heure sur iPhone */
 '#clband .h{font:900 21px/1 EmouHe,"Frank Ruhl Libre","Times New Roman",serif;color:#e4cd8a;flex:none}'+
-'#clband .t{font:700 13px/1 Cinzel,Georgia,serif;letter-spacing:.1em;color:#e4cd8a;text-transform:uppercase;white-space:nowrap}'+
+'#clband .t{font:700 13px/1 'EmouFr','EmouHe','Inter',Georgia,serif;letter-spacing:.1em;color:#e4cd8a;text-transform:uppercase;white-space:nowrap}'+
 '#clband .c{font:500 13px/1 Inter,system-ui,sans-serif;color:#fff;white-space:nowrap}#clband .c b{color:#e4cd8a;font-weight:700}'+
 '#clband u{text-decoration:none;white-space:nowrap;border-radius:99px;padding:6px 14px;background:linear-gradient(180deg,#f3e08f 0%,#e8d078 42%,#d0a848 100%);border:1.5px solid #c4a24a;color:#1b2b2d;font:700 12px/1 Inter,system-ui,sans-serif}'+
 '#clband u{animation:clgo 1.5s ease-in-out infinite;will-change:transform}#clband u::after{content:" \\2192"}'+
