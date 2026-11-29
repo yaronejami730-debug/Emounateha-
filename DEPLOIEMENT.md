@@ -124,8 +124,8 @@ Ce que la porte contrôle (voir `local-stripe-test/tests/`) :
 
 | Fichier | Ce qu'il prouve |
 |---|---|
-| `boutons-pages.js` | En vrai navigateur (téléphone + ordinateur) : « Rejoindre » (Club), « Participer » (Hanouka), « Continuer » (don) ouvrent le formulaire ; montant libre ; montant invalide bloqué ; pas d'erreur JavaScript ; **relevé de tous les boutons et champs** comparé à la référence |
-| `moyens.js` | Carte, PayPal, Klarna, prélèvement SEPA, en don ponctuel **et** mensuel ; SEPA : reçu seulement après versement |
+| `boutons-pages.js` | En vrai navigateur (téléphone + ordinateur) : « Rejoindre » (Club), « Participer » (Hanouka), « Continuer » (don) ouvrent le formulaire ; montant libre ; montant invalide bloqué ; pas d'erreur JavaScript ; code postal du formulaire (faute de frappe rattrapée, adresse étrangère confirmée au second appui, paiement préparé) ; **relevé de tous les boutons et champs** comparé à la référence |
+| `moyens.js` | Carte, PayPal, Klarna, prélèvement SEPA, en don ponctuel **et** mensuel ; SEPA : reçu seulement après versement ; **mensualités suivantes** (événement Stripe `invoice.paid` / `subscription_cycle` rejoué et signé) : chaque prélèvement crée son propre reçu et son mail, sans doublon |
 | `campagnes.js` | Club (18 €/26 € par mois, abonnement actif, sans date de fin) et Hanouka : montant et fréquence imposés par le serveur ; compteur |
 | `tous-les-dons.js` | Tous les types de dons (particulier, entreprise, affectations, mensuel…), reçus créés |
 | `recu-a-la-demande.js` | Un reçu CERFA redemandé ressort identique (contenu et image), y compris après correction |

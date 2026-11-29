@@ -66,6 +66,25 @@ const hook = (type, id) => { const payload = JSON.stringify({ id: 'evt_essai_' +
   let a = await call('POST', '/api/intent', { ...P, email: 'lea.b@exemple.com', montant: '18' }); await stripe.paymentIntents.confirm(a.j.id, { payment_method: 'pm_card_visa', return_url: B + '/' }); f = await call('POST', '/api/finalize', { id: a.j.id });
   ok(f.st === 200 && f.j.numero && !f.j.attente && /Carte/.test(lire().receipts[a.j.id].mode), 'don par carte : reçu immédiat, comme avant', f.j && f.j.numero);
 
+  T('Mensualités suivantes (2e échéance et après) : un reçu à chaque prélèvement');
+  // À chaque nouveau prélèvement, Stripe envoie « invoice.paid » (motif subscription_cycle). On rejoue cet événement, signé, pour un vrai abonnement de test.
+  const cycle = inv => { const payload = JSON.stringify({ id: 'evt_essai_cycle_' + Date.now(), object: 'event', type: 'invoice.paid', data: { object: { ...inv, billing_reason: 'subscription_cycle' } } }); return fetch(B + '/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_essai_local' }) }, body: payload }); };
+  // texte du mail simulé (fichier .eml rangé à côté du PDF), selon son encodage
+  const mailDe = x => { const f = x && x.file ? path.join(dir, 'recus', path.basename(x.file).replace(/\.pdf$/, '.eml')) : ''; if (!f || !fs.existsSync(f)) return ''; const b = vault.readFile(f).toString('utf8');
+    const m = b.match(/Content-Type: text\/plain[^\n]*\n(?:[^\n]+\n)*?Content-Transfer-Encoding: (\S+)\r?\n(?:[^\n]+\n)*?\r?\n([\s\S]*?)\r?\n--/i); if (!m) return '';
+    return /base64/i.test(m[1]) ? Buffer.from(m[2].replace(/\s/g, ''), 'base64').toString('utf8') : Buffer.from(m[2].replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (q, h) => String.fromCharCode(parseInt(h, 16))), 'latin1').toString('utf8'); };
+  for (const [cas, corps, averti] of [['donateur français (69003 Lyon)', { email: 'noa.mensuel@exemple.com', prenom: 'Noa', nom: 'Mensuel' }, false], ['donateur hors de France (NW1 6XE London)', { email: 'mary.mensuel@exemple.com', prenom: 'Mary', nom: 'Jones', cp: 'NW1 6XE', ville: 'London' }, true]]) {
+    const m = await call('POST', '/api/intent', { ...P, ...corps, frequence: 'mensuel', montant: '26' });
+    await stripe.paymentIntents.confirm(m.j.id, { payment_method: 'pm_card_visa', return_url: B + '/' }); const f1 = await call('POST', '/api/finalize', { id: m.j.id });
+    const inv = (await stripe.paymentIntents.retrieve(m.j.id, { expand: ['invoice'] })).invoice;
+    const sid = inv && ((typeof inv.subscription === 'string' ? inv.subscription : inv.subscription && inv.subscription.id) || (inv.parent && inv.parent.subscription_details && inv.parent.subscription_details.subscription)); if (sid) subs.push(sid);
+    const w2 = await cycle(inv), rec2 = lire().receipts[inv.id];
+    ok(f1.j && f1.j.numero && w2.status === 200 && rec2 && rec2.numero && rec2.numero !== f1.j.numero && rec2.mensuel === true && rec2.montant === 2600 && /échéance n°/.test(rec2.mode), cas + ' : le prélèvement suivant crée son propre reçu (' + (rec2 && rec2.numero) + ', après ' + (f1.j && f1.j.numero) + ')', [w2.status, rec2 && { n: rec2.numero, mode: rec2.mode }]);
+    const txt = mailDe(rec2);
+    ok(txt.length > 100 && /peut ne pas être valable/.test(txt) === averti, cas + ' : mail de cette mensualité ' + (averti ? 'AVEC' : 'SANS') + ' l\'avertissement « hors de France »', txt.slice(0, 200));
+    const w3 = await cycle(inv); ok(w3.status === 200 && lire().receipts[inv.id].numero === (rec2 && rec2.numero), cas + ' : le même événement reçu deux fois ne crée pas de second reçu');
+  }
+
   for (const s of subs) try { await stripe.subscriptions.cancel(s); } catch (e) {}
   if (fail) console.log(log.slice(-1500));
   await fin();
