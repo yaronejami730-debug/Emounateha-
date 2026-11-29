@@ -39,7 +39,7 @@ const coms = n => Array.from({ length: n }, (_, k) => ({ dh: 'דבור' + k, he:
   ok(/catch \(e\) \{ console\.error\('\[houmach\] Rachi en français'/.test(src), 'échec de traduction : la page garde le Rachi hébreu (aucune erreur pour le visiteur)');
   ok(/v\.rachiTrLang !== 'fr'\)\) texteCache\.set/.test(src), 'échec : la portion n\'est pas gardée en mémoire sans traduction (nouvel essai plus tard)');
 
-  T('Page Torah, vrai navigateur : Rachi français sous l\'hébreu, écriture du site, même taille');
+  T('Page Torah, vrai navigateur : Rachi français sous l\'hébreu, écriture du site, petit et discret');
   const P = path.join(RACINE, 'public'), TY = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
   const srv = http.createServer((q, r) => { let f = path.join(P, decodeURIComponent(q.url.split('?')[0])); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); if (!f.startsWith(P) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TY[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1');
   await new Promise(r => srv.on('listening', r));
@@ -55,7 +55,7 @@ const coms = n => Array.from({ length: n }, (_, k) => ({ dh: 'דבור' + k, he:
     const x = await g.evaluate(() => { const fr = document.querySelector('.eil .erachi .ert'), he = fr && fr.parentElement.querySelector('p:not(.ert)'), note = document.querySelector('.erachi-note');
       return fr && { texte: fr.textContent, gras: fr.querySelector('b') && fr.querySelector('b').textContent, lang: fr.getAttribute('lang'), dir: getComputedStyle(fr).direction, tailleFr: getComputedStyle(fr).fontSize, tailleHe: getComputedStyle(he).fontSize, police: getComputedStyle(fr).fontFamily, apres: !!(he.compareDocumentPosition(fr) & Node.DOCUMENT_POSITION_FOLLOWING), note: note && note.textContent, deborde: document.documentElement.scrollWidth > innerWidth + 1 }; });
     ok(x && /Its'hak/.test(x.texte) && x.gras === 'Au commencement' && x.lang === 'fr' && x.dir === 'ltr' && x.apres, nom + ' : Rachi en français sous l\'hébreu de Rachi (mots commentés en gras, de gauche à droite)', x);
-    ok(x && x.tailleFr === x.tailleHe, nom + ' : même taille que le Rachi hébreu (' + (x && x.tailleFr) + ')', x && [x.tailleFr, x.tailleHe]);
+    ok(x && parseFloat(x.tailleFr) < parseFloat(x.tailleHe) && parseFloat(x.tailleFr) <= 13, nom + ' : plus petit que le Rachi hébreu, discret (' + (x && x.tailleFr) + ' sous ' + (x && x.tailleHe) + ')', x && [x.tailleFr, x.tailleHe]);
     ok(x && /^"?EmouFr/.test(x.police), nom + ' : écriture du site (celle de « Émounatéha »)', x && x.police);
     ok(x && /traduction française d'Émounatéha/.test(x.note || '') && !x.deborde && !errs.length, nom + ' : mention de la traduction, rien ne déborde, aucune erreur JavaScript', x && [x.note, x.deborde, errs]);
     await g.close();
