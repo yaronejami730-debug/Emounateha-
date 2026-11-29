@@ -6,38 +6,25 @@ const RACINE = path.join(__dirname, '..', '..'), R = require(path.join(RACINE, '
 const puppeteer = require(path.join(__dirname, '..', 'node_modules', 'puppeteer-core'));
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 let pass = 0, fail = 0; const ok = (c, m, x) => { c ? pass++ : fail++; console.log(c ? '  ok  ' : '  ECHEC', m, c ? '' : JSON.stringify(x === undefined ? null : x).slice(0, 400)); }; const T = t => console.log('\n— ' + t);
-// modèle simulé : renvoie « FR: <hébreu> » pour chaque commentaire, et garde trace des envois
-const simule = (opts = {}) => { const envois = []; return { envois, envoyer: async corps => { envois.push(corps); if (opts.refus) { const e = new Error('AI Gateway 403 carte'); e.refus = true; throw e; } const lot = JSON.parse(corps.messages[1].content); const out = (opts.manque ? lot.slice(1) : lot).map(c => ({ dh: 'FR ' + c.dh, fr: 'FR: ' + c.he })); return { choices: [{ message: { content: 'Voici :\n' + JSON.stringify(out) } }] }; } }; };
-const coms = n => Array.from({ length: n }, (_, k) => ({ dh: 'דבור' + k, he: 'פירוש ' + k }));
 
 (async () => {
-  T('Traduction : ordre, lots, consignes');
-  R._reinitialiser(); let m = simule(), fr = await R.traduireRachi(coms(45), m.envoyer);
-  ok(fr.length === 45 && fr[0].fr === 'FR: פירוש 0' && fr[44].fr === 'FR: פירוש 44' && fr[44].dh === 'FR דבור44', '45 commentaires traduits, dans l\'ordre (début et fin vérifiés)', fr.slice(-1));
-  ok(m.envois.length === 3, 'découpés en lots de 20 (3 envois pour 45)', m.envois.length);
-  const consigne = m.envois[0].messages[0].content;
-  ok(/français/.test(consigne) && /Hachem/.test(consigne) && /sans rien ajouter/.test(consigne) && /même longueur/.test(consigne), 'consignes : traduction fidèle depuis l\'hébreu, « Hachem », rien d\'ajouté, même nombre de commentaires');
-  ok(JSON.parse(m.envois[0].messages[1].content).every(c => c.he && 'dh' in c && !('fr' in c)), 'seul l\'hébreu est envoyé au modèle');
-  T('Erreurs : jamais de traduction partielle ou décalée');
-  let err = null; try { await R.traduireRachi(coms(5), simule({ manque: true }).envoyer); } catch (e) { err = e; }
-  ok(err && /incomplète/.test(err.message), 'un commentaire manquant : refusé (aucune traduction décalée d\'un verset)', err && err.message);
-  T('Mémoire : une seule traduction par portion');
-  R._reinitialiser(); const base = {}; m = simule();
-  const opts = { envoyer: m.envoyer, lire: async k => base[k] || null, ecrire: async (k, v) => { base[k] = v; } };
-  await R.rachiFrancais('rachi:fr:Genesis:1:1-1:5', coms(8), opts); await R.rachiFrancais('rachi:fr:Genesis:1:1-1:5', coms(8), opts);
-  ok(m.envois.length === 1 && base['rachi:fr:Genesis:1:1-1:5'] && base['rachi:fr:Genesis:1:1-1:5'].length === 8, '2e lecture : relue en base, pas retraduite', m.envois.length);
-  T('Service refusé (pas de carte sur AI Gateway) : Rachi en hébreu seul, pas de nouvel essai pendant 15 min');
-  R._reinitialiser(); let t = 1e12; const horloge = () => t; m = simule({ refus: true });
-  let e1 = null; try { await R.rachiFrancais('k1', coms(3), { envoyer: m.envoyer, maintenant: horloge }); } catch (e) { e1 = e; }
-  let e2 = null; try { await R.rachiFrancais('k2', coms(3), { envoyer: m.envoyer, maintenant: horloge }); } catch (e) { e2 = e; }
-  ok(e1 && e2 && /pause/.test(e2.message) && m.envois.length === 1, 'refus : une seule tentative, puis pause (aucun ralentissement pour les visiteurs)', [e2 && e2.message, m.envois.length]);
-  t += 16 * 60000; const m2 = simule(); const fr2 = await R.rachiFrancais('k2', coms(3), { envoyer: m2.envoyer, maintenant: horloge });
-  ok(fr2.length === 3, 'après 15 minutes : nouvel essai, qui réussit (dès que la carte est ajoutée)');
+  T('Traductions livrées avec le site (contenu/rachi-fr) : aucun service payant, aucun appel extérieur');
+  const src = fs.readFileSync(path.join(RACINE, 'server.js'), 'utf8'), mod = fs.readFileSync(path.join(RACINE, 'rachi-fr.js'), 'utf8');
+  ok(!/ai-gateway|fetch\(/.test(mod) && !/rachiFrancais|envoyeurGateway/.test(src), 'aucune traduction par service payant (AI Gateway) pour Rachi');
+  let versets = 0, coms = 0, pb = [];
+  for (const l of R.LIVRES) { const f = path.join(R.DOSSIER, l + '.json'); if (!fs.existsSync(f)) continue; let J; try { J = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { pb.push(l + ' : JSON invalide'); continue; }
+    for (const [k, v] of Object.entries(J)) { versets++; if (!/^\d+:\d+$/.test(k) || !Array.isArray(v) || !v.length) { pb.push(l + ' ' + k + ' : forme invalide'); continue; }
+      v.forEach((x, n) => { coms++; if (!x || typeof x.fr !== 'string' || x.fr.trim().length < 2) pb.push(l + ' ' + k + ' n°' + (n + 1) + ' : vide'); else if (/[א-ת]{3,}/.test(x.fr)) pb.push(l + ' ' + k + ' n°' + (n + 1) + ' : hébreu dans le français'); }); } }
+  console.log('       (' + versets + ' versets, ' + coms + ' commentaires traduits sur 7 816)');
+  ok(versets > 0 && !pb.length, 'fichiers de traduction valides : chaque commentaire traduit, aucun hébreu laissé dans le français', pb.slice(0, 10));
+  T('Jamais de traduction décalée');
+  const L0 = R.LIVRES.find(l => fs.existsSync(path.join(R.DOSSIER, l + '.json'))), J0 = L0 && JSON.parse(fs.readFileSync(path.join(R.DOSSIER, L0 + '.json'), 'utf8')), k0 = J0 && Object.keys(J0)[0], [c0, v0] = k0 ? k0.split(':').map(Number) : [0, 0];
+  ok(k0 && R.rachiVerset(L0, c0, v0, J0[k0].length) && R.rachiVerset(L0, c0, v0, J0[k0].length).length === J0[k0].length, 'verset traduit, même nombre de commentaires que l\'hébreu : traduction affichée');
+  ok(k0 && R.rachiVerset(L0, c0, v0, J0[k0].length + 1) === null, 'nombre de commentaires différent (texte de Sefaria modifié) : rien d\'affiché pour ce verset');
+  ok(R.rachiVerset('Genesis', 999, 1, 1) === null && R.rachiVerset('Inconnu', 1, 1, 1) === null, 'verset non traduit ou livre inconnu : rien d\'affiché, aucune erreur');
   T('Serveur : branchement');
-  const src = fs.readFileSync(path.join(RACINE, 'server.js'), 'utf8');
-  ok(/require\('\.\/rachi-fr'\)/.test(src) && /rachiFr\.rachiFrancais\('rachi:fr:'/.test(src) && /lang === 'fr' && v\.rachi/.test(src), 'version française du site : Rachi traduit, gardé en base par portion');
-  ok(/catch \(e\) \{ console\.error\('\[houmach\] Rachi en français'/.test(src), 'échec de traduction : la page garde le Rachi hébreu (aucune erreur pour le visiteur)');
-  ok(/v\.rachiTrLang !== 'fr'\)\) texteCache\.set/.test(src), 'échec : la portion n\'est pas gardée en mémoire sans traduction (nouvel essai plus tard)');
+  ok(/rachiFr\.rachiVerset\(bk, c1 \+ ci, i\.n, i\.rachi\.length\)/.test(src) && /lang === 'fr' && v\.rachi/.test(src), 'version française du site : chaque Rachi affiché reçoit sa traduction (chapitre, verset, nombre de commentaires)');
+  ok(/contenu\/\*\*/.test(fs.readFileSync(path.join(RACINE, 'vercel.json'), 'utf8')), 'fichiers de traduction embarqués en ligne (contenu/** dans vercel.json)');
 
   T('Page Torah, vrai navigateur : Rachi français sous l\'hébreu, écriture du site, petit et discret');
   const P = path.join(RACINE, 'public'), TY = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
