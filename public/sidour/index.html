@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Le Sidour page par page, sur téléphone et ordinateur.">
 <meta name="twitter:image" content="https://www.emounateha.fr/apercus/sidour.jpg?v=1">
 <meta name="theme-color" content="#1f6a72">
-<link rel="icon" href="/logo.png?v=2">
+<link rel="icon" href="/logo-icone.png?v=1">
 <link rel="stylesheet" href="/ecriture.css?v=20">
 <style>
 :root{--teal:#1f6a72;--teal-d:#164c52;--teal-dd:#0f393e;--gold:#c4a24a;--orgrad:linear-gradient(180deg,#f3e08f 0%,#e8d078 42%,#d0a848 100%);--orgrad-l:linear-gradient(180deg,#fbeba8 0%,#f0dc8a 42%,#dcb856 100%);--gold-l:#e4cd8a;--ink:#14272a;--mut:#51666a;--barre:58px}
@@ -36,9 +36,9 @@ button{font:inherit;color:inherit}
 .haut a,.haut button{flex:none;display:inline-flex;align-items:center;gap:6px;border:1.5px solid rgba(228,205,138,.55);background:rgba(255,255,255,.06);color:var(--gold-l);text-decoration:none;border-radius:99px;padding:8px 13px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap;min-height:38px}
 .haut a:hover,.haut button:hover{background:rgba(255,255,255,.14)}
 .haut svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.haut .chap{flex:1 1 0;min-width:0;overflow:hidden;text-align:center;line-height:1.15;cursor:pointer;background:none;border:0;padding:0;min-height:0}
+.haut .chap{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;align-items:stretch;overflow:hidden;text-align:center;line-height:1.15;cursor:pointer;background:none;border:0;padding:0;min-height:0}
 .chap b{display:block;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:20px;font-weight:900;background-image:linear-gradient(180deg,#fff1b0 0%,#f0d57c 45%,#d2ab49 100%);font-family:'EmouHe','Frank Ruhl Libre',serif!important}
-.chap small{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#cfe3e4;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chap small{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#cfe3e4;font-weight:600;overflow-wrap:anywhere}
 
 /* pages */
 .scene{position:fixed;left:0;right:0;top:calc(var(--barre) + env(safe-area-inset-top,0px));bottom:calc(var(--barre) + env(safe-area-inset-bottom,0px));display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;background:transparent}

@@ -91,6 +91,33 @@ async function page(url, w, h, recul = RECUL_RELEVE) { const p = await browser.n
     ok(!p._err.length, 'aucune erreur JavaScript', p._err);
     await p.close();
   }
+  // Code postal du formulaire de don, en vrai navigateur (29 nov 2026) : une faute de frappe française est rattrapée ; un donateur hors de France
+  // confirme d'un second appui, et le paiement se prépare alors normalement (intention créée sur Stripe TEST, rien n'est payé).
+  for (const [nom, w, h] of [['téléphone', 390, 780], ['ordinateur', 1280, 800]]) {
+    T('Code postal du formulaire de don, ' + nom);
+    for (const [cas, cp1, cp2, ville] of [['donateur français qui oublie un chiffre puis corrige', '6900', '69003', 'Lyon'], ['donateur hors de France qui confirme', 'SW1A 1AA', null, 'London'], ['donateur français, code postal correct', '75011', null, 'Paris']]) {
+      const p = await page(B + '/', w, h);
+      const remplir = (id, v) => p.evaluate((id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, id, v);
+      await remplir('montant', '20');
+      await p.evaluate(() => document.getElementById('go').click()); await wait(900);
+      for (const [id, v] of [['prenom', 'Sarah'], ['nom', 'Lévy'], ['adr', '8 avenue Félix Faure'], ['cp', cp1], ['ville', ville], ['email', 'essai.cp@exemple.com']]) await remplir(id, v);
+      let intent = null; p.on('response', r => { if (/\/api\/intent(\?|$)/.test(r.url())) intent = r.status(); });
+      const appuyer = async () => { await p.evaluate(() => document.getElementById('go').click()); await wait(700); return p.evaluate(() => document.getElementById('err').textContent); };
+      const attendre = async () => { for (let k = 0; k < 60 && intent === null; k++) await wait(250); return intent; };
+      const messageApres = async () => { await wait(1500); return p.evaluate(() => { const e = document.getElementById('err'); return getComputedStyle(e).display === 'none' ? '' : e.textContent; }); };   // une fois le paiement prêt, le message a disparu
+      if (/^\d{5}$/.test(cp1)) { const m = await appuyer(); ok(await attendre() === 200 && !/Code postal/.test(m) && !/Code postal/.test(await messageApres()), cas + ' (' + cp1 + ') : un seul appui, le paiement se prépare', [intent, m]); }
+      else {
+        const m1 = await appuyer();
+        ok(/Code postal français : 5 chiffres/.test(m1) && /hors de France/.test(m1) && intent === null, cas + ' (« ' + cp1 + ' ») : 1er appui → message « 5 chiffres / hors de France », aucun paiement lancé', [m1, intent]);
+        if (cp2) await remplir('cp', cp2);
+        await appuyer();
+        const st = await attendre(), m2 = await messageApres();
+        ok(st === 200 && !/Code postal/.test(m2), cas + ' : ' + (cp2 ? 'code corrigé (' + cp2 + ')' : '2e appui') + ' → le paiement se prépare, le message disparaît', [st, m2]);
+      }
+      ok(!p._err.length, 'aucune erreur JavaScript', p._err);
+      await p.close();
+    }
+  }
   T('Lien « Là où il y en a le plus besoin » (page des colis)');
   { const p = await page(B + '/?aff=besoin', 390, 780); let r = null; for (let k = 0; k < 20 && !(r && /besoin est le plus grand/i.test(r)); k++) { r = await p.evaluate(() => { const c = document.querySelector('input[name=affr]:checked'); return c ? c.value : null; }); if (!(r && /besoin est le plus grand/i.test(r))) await wait(500); }   // la page coche le choix un instant après son chargement
     ok(r && /besoin est le plus grand/i.test(r), 'le don s\'ouvre avec « là où le besoin est le plus grand » déjà choisi', r); ok(!p._err.length, 'aucune erreur JavaScript', p._err); await p.close(); }

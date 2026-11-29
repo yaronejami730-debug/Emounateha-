@@ -1,5 +1,95 @@
 # DÉPLOIEMENT — PORTE OBLIGATOIRE
 
+## Contrôles obligatoires avant déploiement
+
+> Demandé par Yarone le 29 novembre 2026. S'ajoute à toute la procédure ci-dessous (paiements, CERFA, mensuels), ne la remplace pas.
+> **Un seul KO = pas de déploiement.**
+
+### Règle n° 1 — Cover (pochette) JAMAIS coupé (BLOQUANT, PRIORITÉ ABSOLUE)
+- Sur la page de chaque musique (`/musique/<slug>/`), le cover s'affiche **toujours en entier**, sur tous les téléphones.
+- Son **ratio d'origine** est conservé, identique partout.
+- Seule adaptation autorisée : le **réduire proportionnellement**.
+- Interdit : rogner, zoomer, étirer, déformer. Donc **pas de `object-fit: cover`**, **pas de hauteur fixe**, **pas de `overflow: hidden`** sur le conteneur du cover.
+- S'applique automatiquement à toute nouvelle musique (ajout d'une ligne dans `PISTES` de `public/musique/index.html`, puis `node scripts/pages-musique.js`), sans réglage au cas par cas.
+- Même règle partout où le cover apparaît : « À la une », liste des titres, mini-lecteur, lecteur plein écran, aperçu de partage (`public/apercus/musique-<slug>.jpg`).
+
+**Taille et ratio du cover relevés (29 nov 2026)** :
+| Fichier | Taille | Ratio |
+|---|---|---|
+| `public/musique/yud-tet-kislev.jpg` | 1000 × 1000 px | 1:1 |
+| `public/musique/oufaratsta.jpg` | 1200 × 1200 px | 1:1 |
+| `public/apercus/musique-<slug>.jpg`, `public/apercus/musique.jpg` (partage WhatsApp/Facebook) | 1200 × 1200 px | 1:1 |
+
+Tous les covers sont **carrés (1:1)**. Le code n'impose pourtant aucun ratio : un cover d'un autre format (portrait, paysage) s'affiche lui aussi en entier (contrôle automatique avec des covers d'essai 3:4 et 16:9).
+
+Affichage (dans `public/musique/index.html`, copié dans chaque page de titre) :
+- À la une : largeur de la colonne (≤ 394 px sur téléphone, 440 px sur ordinateur), hauteur automatique.
+- Liste des titres : tient dans 54 × 54 px ; mini-lecteur : tient dans 44 × 44 px (`max-width`/`max-height`, ratio conservé).
+- Lecteur plein écran : largeur de l'écran moins 48 px, réduit si l'écran est trop bas pour que les boutons restent visibles.
+
+### Règle n° 2 — Responsive sur tout le site
+- Même mise en page et même hiérarchie sur tous les téléphones, simplement adaptées à la taille de l'écran.
+- **Aucun débordement horizontal**, aucun texte, bouton ou image coupé.
+
+### Procédure de vérification (à chaque déploiement qui touche `public/`)
+```bash
+cd /Users/yarone/Emounateha
+node scripts/verifier-affichage-telephones.js --gamme toutes --sortie /tmp/affichage-telephones
+```
+- Le script sert `public/` par un serveur statique **jetable** (jamais `server.js` : base de production ; `/api/*` répond 404).
+- Il teste **toutes les pages du site** (tous les `public/**/index.html`) et **la page de chaque musique**, plus : lecteur ouvert depuis la liste, covers d'essai portrait 3:4 et paysage 16:9.
+- Une quarantaine de modèles, aux dimensions réelles d'écran, en portrait, par gamme (`--gamme iphone|samsung|pixel|huawei|xiaomi`) :
+  - **iPhone** : SE 1re gén., SE 2/3, 8 Plus, X/XS/11 Pro, XR/11, XS Max/11 Pro Max, 12/13 mini, 12/13/14, 14 Pro/15/16, 14/15/16 Plus, 15 Pro Max, 16 Pro, 16/17 Pro Max ;
+  - **Samsung** : Galaxy S8/S9, S20/S21, S22/S23/S24, S23/S24 Ultra, S25 Ultra, A12/A13, A34/A35, A54/A55, Z Fold 5 fermé et ouvert, Z Flip 5/6 ;
+  - **Google Pixel** : 3, 4a/5, 6/6a/7, 7 Pro, 8, 8 Pro/9 Pro XL, 9/9 Pro, Fold fermé ;
+  - **Huawei / Honor** : P30/P30 Pro, P40, Mate 20 Pro, Nova 9, Honor 50/70/90, Honor X8, Magic 5 Pro ;
+  - **Xiaomi / Oppo / OnePlus** : Redmi Note 10/11, Redmi Note 12/13, Xiaomi 13/14, Poco X5/X6, Oppo A57/A78, Find X5, OnePlus 9/Nord 2, OnePlus 11/12.
+- Chaque écran est contrôlé à deux hauteurs sur le même chargement : hauteur utile du navigateur (barres d'adresse et de navigation visibles), puis écran entier. Les modèles qui ont exactement le même écran (largeur, hauteur, système) sont contrôlés une seule fois : le résultat vaut pour chacun.
+- Contrôles automatiques : cover entièrement visible (non rogné par un conteneur ni par l'écran), pas d'`object-fit: cover`, ratio affiché = ratio d'origine (± 1,5 %), page pas plus large que l'écran, aucun texte/bouton/image coupé ou sorti de l'écran, tous les boutons du lecteur plein écran visibles.
+- **Quand l'affichage d'une page a été modifié** (mise en page, images, pochettes) : avant de committer, lancer le contrôle avec `--captures toutes` et **regarder les captures** des pages modifiées (au minimum sur le plus petit et sur un grand téléphone, et toujours la page musique et le lecteur ouvert) : un défaut visible que le script n'a pas vu est aussi un KO. Dans la porte, seules les pages KO sont capturées (`--captures ko`), pour tenir les 10 minutes.
+- Résultat : tableau OK / KO par modèle et par page (`resultats.json` dans le dossier de sortie). Le script sort avec le code 1 au moindre KO.
+- **Un seul KO = pas de déploiement.** On corrige, on relance la gamme concernée, jusqu'à zéro KO.
+- Options : `--paralleles N` (navigateurs en même temps, 6 par défaut : ≈ 2 min 30 pour tous les modèles), `--captures toutes|ko|non` (toutes les captures, seulement les pages KO, aucune), `--modele "<nom>"` et `--page /chemin/` (relance rapide après une correction).
+- Sont aussi des KO : une image cassée (fichier introuvable), un bouton ou un texte caché en bas de page par un élément fixe (pastille de langue…), une page musique où aucune pochette n'a pu être contrôlée.
+- Ce contrôle est **lancé automatiquement par la porte** (`scripts/verifier-avant-deploiement.js`) : chaque page, chaque téléphone, à chaque déploiement.
+
+### Règle n° 3 — L'argent et les reçus, vérifiés À CHAQUE déploiement (Yarone, 29 nov 2026)
+Tout est lancé par la porte ; un seul échec = pas de déploiement.
+- **Dons particuliers et professionnels** conformes (Cerfa 11580 / art. 200 CGI ; Cerfa 16216 / art. 238 bis CGI ; numéraire, mode de versement) : `tous-les-dons.js`, `moyens.js`, `recu-a-la-demande.js`.
+- **Règles d'argent figées** (`regles-argent.js`) — elles ne bougent jamais sans l'accord écrit de Yarone :
+  - dons généraux : **7 %** du net pour le prestataire ;
+  - cagnottes : **88 %** du don entier à la personne ; le reste, après frais Stripe, moitié prestataire / moitié association (100 € → 88 € / 5,25 € / 5,25 €) ;
+  - commission encaissée **automatiquement** par carte après l'arrivée du virement Stripe ; **relevé chaque semaine** (lundi → dimanche) ;
+  - virements du compte du prestataire **dès que le solde est disponible**, sauf **30 %** de réserve URSSAF, virée le dernier jour du mois (« URSSAF mm/aaaa »).
+  - À vérifier aussi à la main : aucune variable `COMMISSION_TAUX`, `COMMISSION_TAUX_BESOIN` ou `COMMISSION_RESERVE` ne doit exister sur Vercel (elles remplaceraient les valeurs du code) : `vercel env ls` sur les deux projets.
+- **Donateur hors de France** (`hors-france.js`, et de vrais dons de test dans `tous-les-dons.js`) : le Cerfa part **toujours**. Si le code postal n'est pas français (lettres, 4, 6 ou 7 chiffres, vide) ou n'existe pas en France, le mail du reçu ajoute un avertissement **dans la langue du donateur** (hébreu s'il a écrit en hébreu, sinon la langue choisie sur le site, sinon français) : « ce reçu peut ne pas être valable, vous semblez domicilié hors de France ; en cas d'erreur, contactez-nous ». L'association refait alors un reçu depuis le CRM.
+  - **Règle d'or : ne jamais avertir un donateur français à tort.** Un code postal français connu = France, quelle que soit la façon d'écrire la ville (lieu-dit, quartier, commune déléguée, CEDEX, outre-mer, ville écrite en hébreu, faute de frappe). Au moindre doute, pas d'avertissement. Limite assumée : un donateur étranger dont le code postal existe aussi en France (« 20000 Casablanca ») n'est pas averti.
+  - Formulaire : un code postal qui n'a pas 5 chiffres affiche « Code postal français : 5 chiffres. Si vous habitez hors de France, appuyez de nouveau sur le bouton pour continuer » (une faute de frappe française est rattrapée, un donateur étranger confirme d'un second appui).
+  - Mensualités : le code postal saisi est gardé tel quel dans Stripe (pays « FR » seulement pour un code postal français) et relu à chaque échéance.
+  - Limites connues : l'espace donateur (profil enregistré) et le formulaire de reçu manuel du CRM demandent encore 5 chiffres.
+  - Données : `local-stripe-test/codes-postaux-fr.json` (à refaire une fois par an : `node local-stripe-test/tools/codes-postaux.js`). Si ce fichier manquait, le reçu partirait quand même, sans avertissement.
+- **Veille Légifrance** (`scripts/veille-legifrance.js`, API officielle PISTE) : compare le texte en vigueur des articles 200, 238 bis, 1740 A, 222 bis du CGI et L14 A du LPF à la référence `scripts/legifrance-reference.json`.
+  - Changement détecté → **e-mail d'alerte à l'association** (« le système a détecté un changement sur la génération des CERFA »), le déploiement continue (décision de Yarone). Après lecture : `node scripts/veille-legifrance.js --accepter`, puis commit.
+  - Identifiants PISTE **absents** → veille **non faite**, affichée en **avertissement** par la porte, sans la fermer. Décision de Yarone du 29 nov 2026 (« pousse sans Légifrance cette fois »), valable tant que le compte PISTE n'existe pas. L'avertissement doit être répété à Yarone dans le rapport de chaque déploiement, jusqu'à ce que les identifiants (`PISTE_CLIENT_ID`, `PISTE_CLIENT_SECRET` dans `local-stripe-test/.env`) soient en place.
+  - Identifiants présents mais contrôle impossible (PISTE refuse, API injoignable, article introuvable) → **porte fermée**.
+
+### Règle n° 4 — Tout doit être rapide (Yarone, 29 nov 2026)
+Chaque page, et la page qui s'ouvre quand on appuie sur un bouton (dont la page de don), doit arriver vite sur un téléphone moyen en 4G.
+Contrôle automatique lancé par la porte : `node scripts/verifier-rapidite.js` (téléphone moyen, processeur ×4, 4G 80 ms / 9 Mbit/s). Un seuil dépassé = KO = pas de déploiement :
+- 1er affichage ≤ 1,8 s ; page complète ≤ 3,5 s ; poids ≤ 1,5 Mo (hors son/vidéo) ; processeur bloqué ≤ 300 ms ;
+- aucune image de plus de 100 Ko affichée 4 fois plus petite que son fichier → faire sa version légère : `python3 scripts/images-web.py` (logos, colis, vignettes des fêtes, pochettes : `<titre>-web.webp` et `<titre>-vignette.webp`). Les fichiers d'origine restent pour les reçus, les mails et les aperçus de partage.
+- Les liens vers la page de don ont `<link rel="preconnect" href="https://don.emounateha.fr">` (connexion préparée avant le clic).
+
+### Règle n° 5 — Le déploiement dure 10 minutes au maximum (Yarone, 29 nov 2026)
+De « je lance la porte » à « le site en ligne est contrôlé » : **10 minutes au plus**. Répartition visée : porte ≈ 5 min, déploiement des deux projets ≈ 2 min, contrôle du site en ligne ≈ 1 à 2 min.
+- La porte lance tout **en même temps** : les tests de paiement entre eux (deux tests qui utilisent le même port local passent l'un après l'autre), le contrôle des téléphones à côté, puis la rapidité, machine au calme. Mesuré le 29 nov 2026 : 4 min 07 s pour 661 contrôles.
+- Téléphones : les modèles qui ont **exactement le même écran** (largeur, hauteur, système) sont contrôlés une seule fois, le résultat vaut pour chacun (47 modèles = 31 écrans différents). Chaque page est chargée une fois et contrôlée aux deux hauteurs (hauteur utile, puis écran entier).
+- **Interdit de gagner du temps en retirant ou en allégeant un contrôle.** Si la porte dépasse 6 minutes, on cherche ce qui a ralenti (`--serie` relance tout l'un après l'autre pour repérer un test instable) et on prévient Yarone.
+- Les deux déploiements Vercel (site et dons) se lancent en même temps.
+
+### Au moindre doute
+On ne déploie pas, on appelle Yarone et on explique.
+
 > **À LIRE EN ENTIER, À CHAQUE FOIS, avant tout `vercel deploy`, tout `git push` sur `main`, toute mise en ligne.**
 > Ce fichier s'applique à tout agent (Claude ou autre) et à toute personne. Il ne se discute pas et ne se contourne pas.
 > Demandé par Yarone le 17 novembre 2026, après une panne du bouton « Rejoindre » du Club ’Haï.
@@ -25,7 +115,8 @@ cd /Users/yarone/Emounateha
 node scripts/verifier-avant-deploiement.js
 ```
 - Elle lance tous les tests de `local-stripe-test/tests/` sur des **serveurs jetables** (données jetables, Stripe en mode **TEST**, mails simulés). **Aucun vrai paiement, aucun vrai mail, aucune écriture dans la base de production.**
-- Elle exige : arbre git propre, `local-stripe-test/.env` présent, **chaque** fichier de test exécuté avec **zéro** échec.
+- Elle exige : arbre git propre, `local-stripe-test/.env` présent, **chaque** fichier de test exécuté avec **zéro** échec, puis le contrôle des téléphones, la rapidité et la veille Légifrance (règles n° 1 à 5 en haut de ce fichier).
+- La sortie complète de chaque test est gardée dans le dossier temporaire `porte-deploiement/` (un fichier `.log` par test) : c'est là qu'on relit, par exemple, la preuve des reçus de mensualités demandée à l'étape 3.
 - Si tout passe, elle écrit `.deploiement-verifie` (commit + date). **Pas de ce fichier, ou fichier d'un autre commit : on ne déploie pas.**
 - Si elle échoue : on répare la cause, on relance. **Interdit** de supprimer, affaiblir, commenter ou « skipper » un test pour le faire passer.
 

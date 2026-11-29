@@ -69,6 +69,8 @@ html body .parole .rebbe cite{display:block;margin-top:14px;padding-top:12px;bor
 html body .parole .rebbe::before{left:auto;right:0;top:50%;bottom:auto;transform:translateY(-50%);width:44%;height:auto;aspect-ratio:900/1067;opacity:1;background:url(/rebbe.jpg?v=1) center/cover no-repeat;border-radius:14px 0 0 14px;box-shadow:0 4px 16px rgba(20,60,66,.18);-webkit-mask-image:none;mask-image:none;z-index:0}
 html body .parole .rebbe::after{content:none;display:none}
 @media(min-width:801px){html body .parole .rebbe{grid-template-columns:1fr 46%;min-height:340px;font-size:17px}html body .parole .rebbe .rtxt{padding:30px 16px 28px 34px}html body .parole .rebbe cite{font-size:12.5px}html body .parole .rebbe::before{width:40%;right:0}}
+/* petits écrans (≤ 360 px) : le texte en italique touchait la photo (règle n° 2, DEPLOIEMENT.md) */
+@media(max-width:360px){html body .parole .rebbe .rtxt{padding-right:18px;padding-left:16px;font-size:13.5px}}
 /* Comment nous aider : icône 3D à la place du numéro */
 html body .step.stlink::before{content:none;display:none}
 html body .step.stlink{padding:22px 22px 22px 92px;min-height:92px}

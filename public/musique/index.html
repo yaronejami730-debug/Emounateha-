@@ -40,9 +40,13 @@
   .sous{font-size:13px;opacity:.75;margin:4px 0 6px;text-align:center}
   h2{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--or);margin:26px 0 12px}
   /* à la une */
-  .une{position:relative;border-radius:18px;overflow:hidden;cursor:pointer;box-shadow:0 16px 40px rgba(0,0,0,.55)}
-  .une img{width:100%;display:block;aspect-ratio:1;object-fit:cover}
-  .une .vo{position:absolute;left:0;right:0;bottom:0;padding:60px 16px 16px;background:linear-gradient(transparent,rgba(0,0,0,.85));display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+  /* Règle n° 1 (DEPLOIEMENT.md) : pochette jamais rognée, ratio d'origine, seulement réduite. Pas d'object-fit:cover, pas de hauteur fixe, pas d'overflow:hidden autour. */
+  .une{position:relative;border-radius:18px;cursor:pointer;box-shadow:0 16px 40px rgba(0,0,0,.55)}
+  .une img{width:100%;height:auto;display:block;border-radius:18px 18px 0 0}
+  /* titre SOUS la pochette (posé dessus, il en cachait le bas) */
+  .une .vo{border-radius:0 0 18px 18px;padding:14px 16px 16px;background:#1f170b;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .he{white-space:nowrap;unicode-bidi:isolate}
+  b .he{font-size:inherit!important;opacity:1!important;display:inline!important}
   .une .vo b{font-size:20px;display:block}
   .une .vo span{font-size:13px;opacity:.8}
   .badge{position:absolute;top:12px;left:12px;background:var(--or);color:#1a1206;font-size:11px;font-weight:700;letter-spacing:.12em;padding:4px 9px;border-radius:99px}
@@ -52,9 +56,10 @@
   .piste{display:flex;align-items:center;gap:14px;padding:10px;border-radius:12px;cursor:pointer;margin-bottom:6px}
   .piste:active,.piste.cur{background:rgba(255,255,255,.08)}
   .piste .n{width:18px;text-align:center;opacity:.6;font-size:14px}
-  .piste img{width:54px;height:54px;border-radius:8px;object-fit:cover;background:#2a2112}
+  .piste .vig{flex:none;width:54px;height:54px;display:grid;place-items:center}
+  .piste img{display:block;width:auto;height:auto;max-width:54px;max-height:54px;border-radius:8px}
   .piste .t{flex:1;min-width:0}
-  .piste b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .piste b{display:block;font-size:16px;overflow-wrap:anywhere}
   .piste span{font-size:13px;opacity:.7}
   .piste.cur b{color:var(--or2)}
   .piste .ps{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid rgba(240,200,112,.4);background:none;color:var(--creme);display:grid;place-items:center;cursor:pointer}
@@ -76,8 +81,7 @@
     .col-g{position:sticky;top:24px}
     .col-g h2:first-child,.col-d h2:first-child{margin-top:0}
     .piste:hover{background:rgba(255,255,255,.08)}
-    .une:hover img{transform:scale(1.02)}.une img{transition:transform .4s}
-    .btn:hover{filter:brightness(1.08)}
+        .btn:hover{filter:brightness(1.08)}
     .mini{max-width:620px;border-radius:14px 14px 0 0;border:1px solid rgba(217,164,65,.3);border-bottom:0}
     .plein{inset:auto;top:50%;left:50%;margin:0;width:460px;max-width:92vw;height:min(840px,94vh);border-radius:22px;transform:translate(-50%,-40%) scale(.96);opacity:0;transition:transform .3s ease,opacity .3s ease}
     .plein.on{transform:translate(-50%,-50%);opacity:1;box-shadow:0 0 0 100vmax rgba(0,0,0,.7),0 30px 80px rgba(0,0,0,.7)}
@@ -85,7 +89,8 @@
   /* mini lecteur */
   .mini{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#1f170b;border-top:1px solid rgba(217,164,65,.3);display:none;align-items:center;gap:12px;cursor:pointer;z-index:4}
   .mini.on{display:flex}
-  .mini img{width:44px;height:44px;border-radius:6px;object-fit:cover}
+  .mini .vig{flex:none;width:44px;height:44px;display:grid;place-items:center}
+  .mini img{display:block;width:auto;height:auto;max-width:44px;max-height:44px;border-radius:6px}
   .mini .t{flex:1;min-width:0;font-size:14px}
   .mini .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mini .t span{font-size:12px;opacity:.7}
@@ -96,8 +101,9 @@
   .plein{position:fixed;inset:0;max-width:430px;margin:auto;background:linear-gradient(#5a3f10,#120d06 75%);display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .35s ease;z-index:5;visibility:hidden}
   .plein.on{transform:none;visibility:visible}
   .bas{align-self:flex-start;background:none;border:0;color:var(--creme);font-size:30px;line-height:1;padding:4px 8px;margin-left:-8px}
-  .pochette{margin:12px auto 22px;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.6);transition:transform .3s;background:#2a2112}
-  .pochette img{width:100%;height:100%;object-fit:cover;display:block}
+  /* la pochette prend la place qui reste dans le lecteur (petits écrans : réduite proportionnellement, jamais rognée) */
+  .pochette{flex:0 1 auto;min-height:0;margin:12px auto 22px;width:100%;display:flex;align-items:center;justify-content:center;transition:transform .3s}
+  .pochette img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.6);background:#2a2112}
   .plein:not(.joue) .pochette{transform:scale(.9)}
   .titre{font-size:22px;font-weight:700}
   .artiste{opacity:.7;margin-top:2px}
@@ -118,7 +124,7 @@
 <body>
 <div class="tel">
   <div class="haut"><a href="/">‹ Retour au site</a><div class="dr"><button class="hp" id="part" type="button" aria-label="Partager toutes les musiques"><svg viewBox="0 0 24 24"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v14"/></svg><span>Partager</span></button><span class="bsd">ב״ה</span></div></div>
-  <div class="marque"><img src="/logo-complet-accueil.png?v=1" alt="Émounatéha — אמונתך"><b>Musique</b></div>
+  <div class="marque"><img src="/logo-complet-accueil-web.webp?v=1" alt="Émounatéha — אמונתך"><b>Musique</b></div>
   <div class="sous">Émounatéha · à écouter où tu veux</div>
 
   <div class="cols">
@@ -126,8 +132,8 @@
     <h2>À la une</h2>
     <div class="une" data-i="0">
       <span class="badge" id="nouveau">NOUVEAU</span>
-      <img src="/musique/yud-tet-kislev.jpg" alt="Yud-Tet Kislev">
-      <div class="vo"><div><b>Yud-Tet Kislev · י״ט-כ׳ כסלו</b><span>Émounatéha</span></div>
+      <img src="/musique/yud-tet-kislev-web.webp" alt="Yud-Tet Kislev" onerror="this.onerror=null;this.src='/musique/yud-tet-kislev.jpg'">
+      <div class="vo"><div><b>Yud-Tet Kislev · <span class="he" dir="rtl">י״ט-כ׳ כסלו</span></b><span>Émounatéha</span></div>
         <div class="rond"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div>
     </div>
   </div>
@@ -152,7 +158,7 @@
 
 <div class="mini" id="mini">
   <div class="barre" id="barreMini"></div>
-  <img id="miniImg" src="/musique/yud-tet-kislev.jpg" alt="">
+  <div class="vig"><img id="miniImg" src="/musique/yud-tet-kislev-vignette.webp" alt=""></div>
   <div class="t"><b id="miniT">Yud-Tet Kislev</b><span>Émounatéha</span></div>
   <button id="miniBtn" aria-label="Lecture/Pause">
     <svg class="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
@@ -162,7 +168,7 @@
 
 <section class="plein" id="plein">
   <button class="bas" id="fermer" aria-label="Réduire">⌄</button>
-  <div class="pochette"><img id="pImg" src="/musique/yud-tet-kislev.jpg" alt=""></div>
+  <div class="pochette"><img id="pImg" src="/musique/yud-tet-kislev-web.webp" alt=""></div>
   <div class="titre" id="pT">Yud-Tet Kislev · י״ט-כ׳ כסלו</div>
   <div class="artiste">Émounatéha</div>
   <button class="partager" id="partTitre" type="button" aria-label="Partager ce titre"><svg viewBox="0 0 24 24"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v14"/></svg><span id="partTxt">Partager ce titre</span></button>
@@ -191,12 +197,17 @@ const ICO_PART='<svg viewBox="0 0 24 24"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0
 const $=i=>document.getElementById(i), a=$('a'), plein=$('plein'), mini=$('mini');
 let cur=0;
 const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
+// versions légères de la pochette (scripts/images-web.py) : <titre>-web.webp (lecteur), <titre>-vignette.webp (liste) ; même image, réduite, ratio intact
+const version=(u,v)=>u.replace(/\.jpe?g$/,'-'+v+'.webp');
+['pImg','miniImg'].forEach(i=>$(i).addEventListener('error',e=>{const im=e.target,p=PISTES[cur];if(p&&im.src.indexOf(p.img)<0)im.src=p.img}));   // version absente : on reprend l'originale
+// titre « Français · עברית » : la partie hébraïque ne se coupe jamais au retour à la ligne
+const titreHtml=t=>{const i=t.indexOf(' · ');return i<0?t:t.slice(0,i+3)+'<span class="he" dir="rtl">'+t.slice(i+3)+'</span>'};
 function dessiner(){
-  $('liste').innerHTML=PISTES.map((p,i)=>`<div class="piste${i===cur?' cur':''}" data-i="${i}"><div class="n">${i+1}</div><img src="${p.img}" alt=""><div class="t"><b>${p.t}</b><span>Émounatéha</span></div><button class="ps" type="button" data-part="${i}" aria-label="Partager ${p.court}">${ICO_PART}</button></div>`).join('');
+  $('liste').innerHTML=PISTES.map((p,i)=>`<div class="piste${i===cur?' cur':''}" data-i="${i}"><div class="n">${i+1}</div><div class="vig"><img src="${version(p.img,'vignette')}" alt="" onerror="this.onerror=null;this.src='${p.img}'"></div><div class="t"><b>${titreHtml(p.t)}</b><span>Émounatéha</span></div><button class="ps" type="button" data-part="${i}" aria-label="Partager ${p.court}">${ICO_PART}</button></div>`).join('');
 }
 function charger(i,jouer){
   cur=(i+PISTES.length)%PISTES.length; const p=PISTES[cur];
-  if(a.getAttribute('src')!==p.src){a.src=p.src;compte=false} $('pT').textContent=p.t; $('pImg').src=p.img; $('miniImg').src=p.img; $('miniT').textContent=p.court;
+  if(a.getAttribute('src')!==p.src){a.src=p.src;compte=false} $('pT').textContent=p.t; $('pImg').src=version(p.img,'web'); $('miniImg').src=version(p.img,'vignette'); $('miniT').textContent=p.court;
   mini.classList.add('on'); dessiner();
   if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:p.court,artist:'Émounatéha',artwork:[{src:p.img}]});
   if(jouer)lire();

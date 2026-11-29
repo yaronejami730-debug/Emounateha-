@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<link rel="preconnect" href="https://js.stripe.com"><link rel="preconnect" href="https://api.stripe.com">
 <meta name="theme-color" content="#ffffff">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Faire un don · Émounatéha</title>
@@ -18,7 +19,7 @@
 <meta name="twitter:image" content="https://www.emounateha.fr/apercus/don.jpg?v=1">
 
 
-<link rel="icon" href="/logo.png?v=2">
+<link rel="icon" href="/logo-icone.png?v=1">
 <style>
 :root{--teal:#1f6a72;--teal-d:#164c52;--gold:#c4a24a;--orgrad:linear-gradient(180deg,#f3e08f 0%,#e8d078 42%,#d0a848 100%);--orgrad-l:linear-gradient(180deg,#fbeba8 0%,#f0dc8a 42%,#dcb856 100%);--gold-l:#e4cd8a;--ink:#14272a;--mut:#51666a}
 *{box-sizing:border-box;margin:0}
@@ -1011,7 +1012,7 @@ body.camp:not(.camp-accueil) #cp .cp-toit{display:none}
 <script>/* page de campagne (Club ’Haï, Hanouka) : on n'affiche pas le formulaire de don général pendant le chargement, sinon la page « saute » */
 if(/"campagne"/.test(document.body.getAttribute('data-besoin')||'')){document.body.classList.add('camp-att');setTimeout(function(){document.body.classList.remove('camp-att')},4000)}</script>
 <style>html:has(body.camp-att),body.camp-att{background:#1f6a72!important}body.camp-att>*{visibility:hidden!important}</style>
-<nav class="sec-nav" aria-label="Sections de la page"><div class="wrap"><a class="nbrand" href="http://localhost:3000/"><img src="/logo.png?v=2" alt="Émounatéha"><span>Émounatéha</span></a><span class="ndate" id="ndate"></span><span class="nbsd">ב״ה</span><button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button><div class="links" id="navLinks"><a href="http://localhost:3000/#mission">Qui sommes-nous</a><a href="http://localhost:3000/#actions">Nos actions</a><a href="http://localhost:3000/torah/">Diffusion de la Torah</a><a href="http://localhost:3000/colis/">Les colis</a><a href="http://localhost:3000/#aider">Comment aider</a><a href="http://localhost:3000/horaires/">Horaires</a><a href="http://localhost:3000/#contact">Contact</a></div></div></nav>
+<nav class="sec-nav" aria-label="Sections de la page"><div class="wrap"><a class="nbrand" href="http://localhost:3000/"><img src="/logo-web.webp?v=1" alt="Émounatéha"><span>Émounatéha</span></a><span class="ndate" id="ndate"></span><span class="nbsd">ב״ה</span><button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button><div class="links" id="navLinks"><a href="http://localhost:3000/#mission">Qui sommes-nous</a><a href="http://localhost:3000/#actions">Nos actions</a><a href="http://localhost:3000/torah/">Diffusion de la Torah</a><a href="http://localhost:3000/colis/">Les colis</a><a href="http://localhost:3000/#aider">Comment aider</a><a href="http://localhost:3000/horaires/">Horaires</a><a href="http://localhost:3000/#contact">Contact</a></div></div></nav>
 <header class="pagehead"><div class="wrap"><h1>Faire un don</h1><p>Votre reçu fiscal CERFA instantané vous est envoyé par email, en PDF.</p><span class="dn-pill">Mode test · aucun argent réel</span></div></header>
 <style>
 .pagehead{background:#1f6a72 url(/header.jpg) center/cover;color:#fff;text-align:center;padding:76px 0 34px;position:relative}
@@ -1208,7 +1209,7 @@ body:has(#fhPart) .dn-partz,body.camp .dn-partz,.embed .dn-partz{display:none}  
     </div>
 
     <div class="dn-panel on" id="p1">
-      <div class="ad-brand"><img class="ad-full" src="/logo-complet.png?v=2" alt="Émounatéha — אמונתך"></div>
+      <div class="ad-brand"><img class="ad-full" src="/logo-complet-web.webp?v=1" alt="Émounatéha — אמונתך"></div>
       <h2 class="dn-h" id="h1">Votre don</h2>
       <p class="dn-p" id="fs">Chaque don compte. Votre reçu fiscal instantané vous est envoyé par email.</p>
       <div id="amtBox">
@@ -1276,7 +1277,7 @@ body:has(#fhPart) .dn-partz,body.camp .dn-partz,.embed .dn-partz{display:none}  
           <ul id="adrList" role="listbox" hidden></ul>
           <small>Suggestions issues de la Base Adresse Nationale (Géoplateforme, IGN).</small>
         </div>
-        <div><label for="cp">Code postal</label><input id="cp" inputmode="numeric" maxlength="5" autocomplete="postal-code"></div>
+        <div><label for="cp">Code postal</label><input id="cp" maxlength="10" autocomplete="postal-code"></div>
         <div><label for="ville">Ville</label><input id="ville" autocomplete="address-level2"></div>
         <div id="gTel"><label for="tel">Téléphone <span style="font-weight:400;color:#51666a">(facultatif)</span></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel"></div>
         <div id="gPEmail" hidden><label for="pEmail">Email de cette personne</label><input id="pEmail" type="email" inputmode="email" autocomplete="off"></div>
@@ -1332,7 +1333,7 @@ body:has(#fhPart) .dn-partz,body.camp .dn-partz,.embed .dn-partz{display:none}  
   </div>
 </div>
 <p class="dn-legal">Émounatéha · association déclarée · SIREN 930 755 558<br><a href="https://www.emounateha.fr/mentions-legales/">Mentions légales</a> · <a href="https://www.emounateha.fr/cgv/">CGV</a> · <a href="https://www.emounateha.fr/confidentialite/">Confidentialité</a></p>
-<div class="dn-load" id="dnLoad" role="status" aria-live="polite"><div><img src="/logo.png?v=2" alt=""><p id="dnLoadTxt">Un instant…</p><small>Merci de patienter</small></div></div>
+<div class="dn-load" id="dnLoad" role="status" aria-live="polite"><div><img src="/logo-web.webp?v=1" alt=""><p id="dnLoadTxt">Un instant…</p><small>Merci de patienter</small></div></div>
 </section>
 
 <footer id="pied">
@@ -1498,7 +1499,7 @@ function campagneInit(b) {
   const nbCh = Math.max(1, String(obj || 0).length);
   const doc = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#f0d98a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
   const autre = !/(^|\.)emounateha\.fr$/.test(location.hostname) && /[?&]img=anim/.test(location.search) ? '/fetes/campagne-hanouka-anim.jpg' : '';   // aperçu local : comparer l'autre image
-  page.innerHTML = '<div class="cp-toit" aria-hidden="true"></div><span class="cp-bsd" lang="he" dir="rtl" aria-hidden="true">ב״ה</span><a class="cp-tel" href="https://wa.me/33669670770" target="_blank" rel="noopener" aria-label="Écrire ou appeler Émounatéha sur WhatsApp" title="Nous écrire ou nous appeler"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg></a><button type="button" class="cp-part" id="cpPart" aria-label="Partager à vos proches">' + ICO_PART + '<span>Partager à vos proches</span></button><a class="cp-retour" href="https://www.emounateha.fr/" aria-label="Retour au site Émounatéha"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Retour au site</span></a><a class="cp-haut" href="https://www.emounateha.fr/" aria-label="Émounatéha, retour au site"><img src="/logo-complet-accueil.png?v=1" alt="Émounatéha"></a><div class="cp-tete"><div class="cp-w"><div class="cp-img">' + (C.video && !autre ? '<video class="cp-photo cp-vid" src="' + esc(C.video) + '" poster="' + esc(C.image || '') + '" playsinline controls preload="auto"></video>' : '<img class="cp-photo" src="' + esc(autre || C.image || '/fetes/hanouka.jpg') + '" alt="">') + '</div>' +
+  page.innerHTML = '<div class="cp-toit" aria-hidden="true"></div><span class="cp-bsd" lang="he" dir="rtl" aria-hidden="true">ב״ה</span><a class="cp-tel" href="https://wa.me/33669670770" target="_blank" rel="noopener" aria-label="Écrire ou appeler Émounatéha sur WhatsApp" title="Nous écrire ou nous appeler"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg></a><button type="button" class="cp-part" id="cpPart" aria-label="Partager à vos proches">' + ICO_PART + '<span>Partager à vos proches</span></button><a class="cp-retour" href="https://www.emounateha.fr/" aria-label="Retour au site Émounatéha"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Retour au site</span></a><a class="cp-haut" href="https://www.emounateha.fr/" aria-label="Émounatéha, retour au site"><img src="/logo-complet-accueil-web.webp?v=1" alt="Émounatéha"></a><div class="cp-tete"><div class="cp-w"><div class="cp-img">' + (C.video && !autre ? '<video class="cp-photo cp-vid" src="' + esc(C.video) + '" poster="' + esc(C.image || '') + '" playsinline controls preload="auto"></video>' : '<img class="cp-photo" src="' + esc(autre || C.image || '/fetes/hanouka.jpg') + '" alt="">') + '</div>' +
     '<div class="cp-pan">' + (C.marque ? '<div class="cp-marque" aria-label="' + esc(C.marque.nom) + (C.marque.par ? ', par Émounatéha' : '') + '"><p class="n" aria-hidden="true">' + (C.marque.he ? '<i lang="he" dir="rtl">' + esc(C.marque.he) + '</i>' : '') + '<b>' + esc(C.marque.nom) + '</b></p>' + (C.marque.par ? '<p class="p" aria-hidden="true">by <b>Émounatéha</b><i lang="he" dir="rtl">' + esc(C.marque.par) + '</i></p>' : '') + '</div>' : '<p class="cp-sur">' + esc(C.etiquette) + '</p>') + '<h1 class="cp-t">' + esc(b.titre) + '</h1>' +
     '<div class="cp-nb" id="cpNb"><div class="cp-od" id="cpOd" aria-hidden="true">' + Array.from({ length: nbCh }, () => '<div class="d"><b>' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(x => '<span>' + x + '</span>').join('') + '</b></div>').join('') + '</div><span class="cp-mot" id="cpMot">' + esc(mots(2)) + '</span></div>' +
     (obj ? '<div class="cp-seg" id="cpSeg" role="progressbar" aria-valuemin="0" aria-valuemax="' + obj + '">' + '<i><u></u></i>'.repeat(8) + '</div><p class="cp-leg"><span id="cpPro"></span><b>Objectif ' + fr(obj) + '</b></p>' : '') +
@@ -1624,7 +1625,7 @@ function renderActs(it) {
   { const fr = document.querySelector('.dn-actfree'); if (fr) fr.hidden = it.actions.length === 1 && !it.actions[0].montant; }   // une seule action, à montant libre : le champ « don libre » ferait doublon
   $('actLab').textContent = 'Comment souhaitez-vous participer ?';
   const hero = $('feteHero');
-  if (hero) hero.innerHTML = (it.image || it.intro) ? ('<div class="fh-top">' + (it.image ? '<img src="' + esc(it.image) + '" alt="">' : '') + '<div class="fh-t"><span class="fh-k">' + esc(it.jours != null ? joursTxt(it.jours) : (/chabbat/i.test(it.label) ? 'Chaque semaine' : 'Nos actions')) + '</span><b>' + esc(it.titre || it.label) + '</b></div><button type="button" class="fh-part" id="fhPart" aria-label="Partager cette page de don"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>Partager</span></button></div>' +
+  if (hero) hero.innerHTML = (it.image || it.intro) ? ('<div class="fh-top">' + (it.image ? '<img src="' + esc(String(it.image).replace(/\.jpg$/, '-vignette.webp')) + '" alt="" onerror="this.onerror=null;this.src=\'' + esc(it.image) + '\'">' : '') + '<div class="fh-t"><span class="fh-k">' + esc(it.jours != null ? joursTxt(it.jours) : (/chabbat/i.test(it.label) ? 'Chaque semaine' : 'Nos actions')) + '</span><b>' + esc(it.titre || it.label) + '</b></div><button type="button" class="fh-part" id="fhPart" aria-label="Partager cette page de don"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>Partager</span></button></div>' +
     (it.intro ? '<p class="fh-p">' + esc(it.intro) + '</p>' : '') +
     (it.apropos && it.apropos.length ? '<details class="fh-d"><summary>Qu\'est-ce que ' + esc(it.titre || it.label) + ' ?</summary>' + it.apropos.map(x => '<p>' + esc(x) + '</p>').join('') + '</details>' : '')) : '';
   { // « Partager » : envoie l'adresse propre à cette action (don.emounateha.fr/<action>/), dont l'aperçu WhatsApp porte le titre et l'image de l'action
@@ -2003,11 +2004,15 @@ function check1() {
   }
   if (nf($('montant').value) < 1) throw new Error('Choisissez un montant (1 € minimum).');
 }
-function check2() {
+let cpHorsFrance = null;   // code postal sans 5 chiffres déjà confirmé par un second appui (donateur hors de France)
+function check2(sonde) {   // sonde = simple essai silencieux : ne compte pas comme un premier appui
   if (isEnt() ? !$('rs').value.trim() : !($('prenom').value.trim() && $('nom').value.trim())) throw new Error(isEnt() ? 'Indiquez la raison sociale.' : 'Indiquez votre prénom et votre nom.');
   if (isEnt() && !/^\d{9}$/.test($('siren').value.replace(/\s/g, ''))) throw new Error('Indiquez le SIREN de votre structure (9 chiffres).');
   if ($('adr').value.trim().length < 3) throw new Error('Indiquez votre adresse.');
-  if (!/^\d{5}$/.test($('cp').value.trim())) throw new Error('Code postal : 5 chiffres.');
+  { const cpv = $('cp').value.trim();   // code postal étranger accepté : le reçu part, le mail prévient (adresse-fr.js)
+    if (!/^[A-Za-z0-9 -]{0,10}$/.test(cpv)) throw new Error('Code postal : 10 caractères au plus (lettres, chiffres).');
+    // faute de frappe d'un donateur français (« 6900 », champ vide) : on redemande 5 chiffres ; un donateur hors de France confirme en appuyant une seconde fois
+    if (!/^\d{5}$/.test(cpv.replace(/\s/g, '')) && cpHorsFrance !== cpv) { if (!sonde) cpHorsFrance = cpv; throw new Error('Code postal français : 5 chiffres. Si vous habitez hors de France, appuyez de nouveau sur le bouton pour continuer.'); } }
   if ($('ville').value.trim().length < 2) throw new Error('Indiquez la ville.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('email').value.trim())) throw new Error('Email invalide.');
   if (me && curPr && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('pEmail').value.trim())) throw new Error('Indiquez l\'email de cette personne.');
@@ -2023,7 +2028,7 @@ async function act() {
       // Don normal : on passe toujours par le formulaire (déjà rempli si le donateur est connecté).
       // Don pendant une vidéo, donateur connecté avec UN seul profil complet (son profil particulier, ou sa seule société) : droit au paiement
       // (« Retour » ramène au formulaire s'il veut changer quelque chose). Avec plusieurs profils, le formulaire lui demande lequel utiliser.
-      if (VIDEO && me && !curPr && !formVu) { let ok = ((me.profiles && me.profiles.particulier ? 1 : 0) + prosOf().length) === 1; if (ok) { try { check2(); } catch (e) { ok = false; } } if (ok) { setTimeout(act, 0); return; } }
+      if (VIDEO && me && !curPr && !formVu) { let ok = ((me.profiles && me.profiles.particulier ? 1 : 0) + prosOf().length) === 1; if (ok) { try { check2(true); } catch (e) { ok = false; } } if (ok) { setTimeout(act, 0); return; } }
     }
     else if (panel === 2) {
       check2();
@@ -2131,7 +2136,7 @@ function renderRes(o) {
   if (EMBED) { try { parent.postMessage({ type: 'don:done' }, '*'); } catch (e) {} }
   if (o.attente) {   // prélèvement SEPA : la banque met quelques jours, le reçu fiscal part par email à la réception des fonds
     const to = esc($('email').value.trim()), row = (k, v) => '<div class="dn-sr"><span>' + k + '</span><b>' + v + '</b></div>';
-    $('res').innerHTML = '<img class="dn-logo" src="/logo-asso.png" alt="Émounatéha"><h3>Merci pour votre don !</h3>' +
+    $('res').innerHTML = '<img class="dn-logo" src="/logo-asso-web.webp?v=1" alt="Émounatéha"><h3>Merci pour votre don !</h3>' +
       '<p class="dn-thx">Votre prélèvement est enregistré. Votre banque le traite en quelques jours ouvrés.</p>' +
       '<div class="dn-recap"><div class="dn-amt">' + eur(o.montant) + (o.nb ? '<small> · 1er paiement</small>' : o.mensuel ? '<small> par mois</small>' : '') + '</div>' +
       (o.affectation ? row('Affectation', esc(o.affectation)) : '') + row('Paiement', esc(o.moyen || 'Prélèvement SEPA') + (o.mensuel ? ' · chaque mois' : '')) + row('Reçu fiscal', 'Envoyé à la réception des fonds') + '</div>' +
@@ -2147,7 +2152,7 @@ function renderRes(o) {
   else if (o.email && !o.email.skipped) em = '<b>Nous vous avons envoyé un email</b>' + (to ? ' à ' + to : '') + ', avec votre reçu fiscal (CERFA) en pièce jointe. Conservez-le : il vous sera demandé pour votre déclaration de revenus.<br><br>' + espace;
   else em = espace;
   const row = (k, v) => '<div class="dn-sr"><span>' + k + '</span><b>' + v + '</b></div>';
-  $('res').innerHTML = '<img class="dn-logo" src="/logo-asso.png" alt="Émounatéha">' +
+  $('res').innerHTML = '<img class="dn-logo" src="/logo-asso-web.webp?v=1" alt="Émounatéha">' +
     '<h3>Merci pour votre don !</h3>' +
     '<p class="dn-thx">Votre générosité aide directement les familles que nous accompagnons.</p>' +
     '<div class="dn-recap"><div class="dn-amt">' + eur(o.montant) + (o.nb ? '<small> · 1er paiement</small>' : o.mensuel ? '<small> par mois</small>' : '') + '</div>' +

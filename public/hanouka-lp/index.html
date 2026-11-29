@@ -2,11 +2,12 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<link rel="preconnect" href="https://don.emounateha.fr"><!-- le bouton « don » s'ouvre plus vite : connexion préparée à l'avance -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Hanouka 5787 — Offrir un colis de fête à une famille · Émounatéha</title>
 <meta name="description" content="Pour 130 €, un colis de fête complet (bougies de Hanouka, beignets, repas) est livré à une famille dans le besoin avant la première bougie. Offrez la lumière à une famille avec Émounatéha.">
 <meta name="theme-color" content="#141414">
-<link rel="icon" href="/logo.png?v=2">
+<link rel="icon" href="/logo-icone.png?v=1">
 <link rel="preload" as="image" href="/hanouka-lp/hero.jpg?v=5" fetchpriority="high" media="(max-width:899px)">
 <link rel="preload" as="image" href="/hanouka-lp/hero-wide.jpg?v=5" fetchpriority="high" media="(min-width:900px)">
 <style>
@@ -109,6 +110,8 @@ h1 em{font-style:normal;color:var(--gold-l)}
 
 .skip{display:block;width:max-content;margin:14px auto 0;padding:11px 26px;border-radius:99px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);color:#fff;font:600 15px/1 Manrope,system-ui,sans-serif;text-decoration:none;letter-spacing:.01em}
 .skip:active{background:rgba(255,255,255,.2)}
+/* page plein écran (ne défile pas) : la pastille de langue, en bas à gauche, cachait « Aller sur le site » sur les petits écrans → en haut au centre (règle n° 2, DEPLOIEMENT.md) */
+@media(max-width:899px){.lang-fab{left:50%!important;transform:translateX(-50%);bottom:auto!important;top:max(12px,env(safe-area-inset-top))!important}.lang-pop.lang-pop-fab{left:50%!important;transform:translateX(-50%);bottom:auto!important;top:calc(max(12px,env(safe-area-inset-top)) + 50px)!important}}
 @media(min-width:900px){.skip{margin-left:0}}
 /* petits écrans : le prix « 130 € » tient dans le bouton à glisser */
 @media(max-width:400px){html body .unlock .lbl,html body .unlock .lbl *{font-size:13px!important;letter-spacing:0!important}html body .unlock .lbl{gap:6px;padding-left:66px;padding-right:12px;white-space:nowrap}}
@@ -148,10 +151,10 @@ html body h1 em{font-style:normal}
 <body>
 <main class="stage">
   <img class="m" src="/hanouka-lp/hero.jpg?v=5" width="752" height="1344" alt="Une famille hassidique allume la hanoukia, entourée de beignets, de bougies et de toupies" fetchpriority="high">
-  <img class="d" src="/hanouka-lp/hero-wide.jpg?v=5" width="1344" height="752" alt="" aria-hidden="true">
+  <img class="d" src="/hanouka-lp/hero-wide.jpg?v=5" width="1344" height="752" alt="" aria-hidden="true" loading="lazy">
 
   <header class="top rv">
-    <a class="partners" href="/" aria-label="Émounatéha, retour au site"><img src="/logo-complet-transparent.png?v=5" alt="Émounatéha"></a>
+    <a class="partners" href="/" aria-label="Émounatéha, retour au site"><img src="/logo-complet-transparent-web.webp?v=1" alt="Émounatéha"></a>
     <span class="bsd" aria-hidden="true">ב״ה</span>
   </header>
 
@@ -202,6 +205,6 @@ html body h1 em{font-style:normal}
 </script>
 <script src="/typo.js?v=5" defer></script>
 <script src="/vu.js?v=3" defer></script>
-<script src="/langue.js?v=9" defer></script>
+<script src="/langue.js?v=11" defer></script>
 </body>
 </html>

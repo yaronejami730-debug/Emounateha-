@@ -67,7 +67,7 @@
     a.href = '#'; a.className = 'lang-btn notranslate'; a.setAttribute('translate', 'no');
     var LIB = { fr: ['Changer la langue', 'Langue'], en: ['Change language', 'Language'], he: ['שינוי שפה', 'שפה'] }[cur] || ['Changer la langue', 'Langue'];   // le bouton est écrit dans la langue affichée (il n'est pas confié à la traduction automatique)
     a.innerHTML = '<span aria-hidden="true">🌐</span> <span class="lang-long">' + LIB[0] + '</span><span class="lang-short">' + LIB[1] + '</span>';
-    if (flot) { a.className += ' lang-fab'; a.setAttribute('aria-label', 'Changer la langue · Language · שפה'); a.innerHTML = '<span aria-hidden="true">🌐</span><span class="lang-code">' + cur.toUpperCase() + '</span>'; document.body.appendChild(a); }
+    if (flot) { a.className += ' lang-fab'; a.setAttribute('aria-label', 'Changer la langue · Language · שפה'); a.innerHTML = '<span aria-hidden="true">🌐</span><span class="lang-code">' + cur.toUpperCase() + '</span>'; document.body.appendChild(a); try { var pb = parseFloat(getComputedStyle(document.body).paddingBottom) || 0; document.body.style.paddingBottom = 'calc(' + pb + 'px + 60px + env(safe-area-inset-bottom))'; } catch (e) {} }   // espace en bas de page : la pastille ne cache plus le dernier bouton ni le pied de page (règle n° 2, DEPLOIEMENT.md)
     else links.insertBefore(a, contact || null);
     var box = document.createElement('div');
     box.className = 'lang-pop notranslate'; box.setAttribute('translate', 'no'); box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', LIB[0]);

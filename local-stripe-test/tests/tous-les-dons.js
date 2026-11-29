@@ -51,7 +51,30 @@ async function don(body,carte='pm_card_visa'){const i=await call('POST','/api/in
  d=await don({...P,montant:'999999'});ok(d.i.st===200&&d.pi.amount===99999900,'maximum 999 999 € : l\'intention de paiement est créée',[d.i.st,d.pi&&d.pi.amount]);
  for(const [m,q] of [['0,50','sous 1 €'],['1000000','au-dessus du maximum'],['-5','négatif'],['abc','pas un nombre'],['','vide']]){const x=await call('POST','/api/intent',{...P,montant:m});ok(x.st===400&&/Montant/.test(x.j.error),'montant '+q+' (« '+m+' ») : refusé',x)}
  T('6. Coordonnées invalides');
- for(const [ch,v,q] of [['email','pas-une-adresse','e-mail invalide'],['cp','6900','code postal à 4 chiffres'],['adresse','','adresse vide'],['ville','','ville vide'],['nom','','nom vide']]){const x=await call('POST','/api/intent',{...P,[ch]:v});ok(x.st===400,q+' : refusé avant paiement',x)}
+ for(const [ch,v,q] of [['email','pas-une-adresse','e-mail invalide'],['cp','75<b>011','code postal avec caractères interdits'],['cp','12345678901','code postal de plus de 10 caractères'],['adresse','','adresse vide'],['ville','','ville vide'],['nom','','nom vide']]){const x=await call('POST','/api/intent',{...P,[ch]:v});ok(x.st===400,q+' : refusé avant paiement',x)}
+ T('6 bis. Donateur hors de France : le don passe, le reçu part, le mail prévient (et rien ne change pour un donateur français)');
+ process.env.DATA_KEY=env.DATA_KEY;const vault=require(path.join(ROOT,'vault.js'));
+ // mail simulé (fichier .eml à côté du PDF) : texte décodé
+ const mailDe=x=>{const f=x&&x.pdf?trouve0(dir,path.basename(String(x.pdf).split('?')[0]).replace(/\.pdf$/,'.eml')):null;if(!f)return '';const b=vault.readFile(f).toString('utf8');
+  const m=b.match(/Content-Type: text\/plain[^\n]*\n(?:[^\n]+\n)*?Content-Transfer-Encoding: (\S+)\r?\n(?:[^\n]+\n)*?\r?\n([\s\S]*?)\r?\n--/i);if(!m)return '';   // partie texte du mail, selon son encodage
+  return /base64/i.test(m[1])?Buffer.from(m[2].replace(/\s/g,''),'base64').toString('utf8'):Buffer.from(m[2].replace(/=\r?\n/g,'').replace(/=([0-9A-F]{2})/g,(q,h)=>String.fromCharCode(parseInt(h,16))),'latin1').toString('utf8')};
+ const clientDe=async dd=>{const sb=dd.pi.invoice&&dd.pi.invoice.subscription;return sb?stripe.customers.retrieve(typeof sb.customer==='string'?sb.customer:sb.customer.id):null};
+ d=await don({...P,cp:'SW1A 1AA',ville:'London',email:'john.smith@exemple.com'});r=d.f&&d.f.j;
+ ok(d.i.st===200&&r&&r.numero&&d.pi.status==='succeeded','adresse britannique (SW1A 1AA London) : payé, reçu '+(r&&r.numero),[d.i,d.err&&d.err.message]);
+ ok(/peut ne pas être valable/.test(mailDe(r))&&/hors de France/.test(mailDe(r)),'… et le mail du reçu prévient : « peut ne pas être valable … hors de France »',mailDe(r).slice(0,300));
+ d=await don({...P,cp:'',ville:'Jérusalem',email:'david.cohen@exemple.com'});r=d.f&&d.f.j;
+ ok(d.i.st===200&&r&&r.numero&&/peut ne pas être valable/.test(mailDe(r)),'sans code postal (Jérusalem) : payé, reçu '+(r&&r.numero)+', mail avec avertissement',[d.i,mailDe(r).slice(0,200)]);
+ d=await don({...P,prenom:'שרה',cp:'9438614',ville:'ירושלים',email:'sara.levi@exemple.com'});r=d.f&&d.f.j;
+ ok(d.i.st===200&&r&&r.numero&&/[֐-׿]{4,}/.test(mailDe(r))&&/Cerfa/.test(mailDe(r)),'formulaire rempli en hébreu (Jérusalem) : payé, reçu '+(r&&r.numero)+', avertissement en hébreu',[d.i,mailDe(r).slice(0,200)]);
+ d=await don({...P,cp:'75011',ville:'Paris',email:'sarah.paris@exemple.com'});r=d.f&&d.f.j;
+ ok(r&&r.numero&&mailDe(r).length>200&&!/peut ne pas être valable/.test(mailDe(r)),'donateur parisien (75011 Paris) : reçu '+(r&&r.numero)+', mail SANS avertissement',mailDe(r).slice(0,200));
+ d=await don({...P,cp:'94210',ville:'La Varenne Saint Hilaire',email:'paul.varenne@exemple.com'});r=d.f&&d.f.j;
+ ok(r&&r.numero&&mailDe(r).length>200&&!/peut ne pas être valable/.test(mailDe(r)),'nom d\'usage de la ville (94210 La Varenne Saint Hilaire) : mail SANS avertissement',mailDe(r).slice(0,200));
+ d=await don({...P,frequence:'mensuel',montant:'26',cp:'NW1 6XE',ville:'London',email:'mary.jones@exemple.com'});r=d.f&&d.f.j;{const cu=await clientDe(d);
+  ok(d.i.st===200&&r&&r.numero&&cu&&cu.address&&cu.address.postal_code==='NW1 6XE'&&!cu.address.country&&cu.metadata.langue==='fr','don mensuel, adresse étrangère : abonnement créé, reçu '+(r&&r.numero)+', code postal gardé dans Stripe, pays non forcé à « FR »',[d.i,cu&&cu.address]);
+  ok(/peut ne pas être valable/.test(mailDe(r)),'… et le mail de la 1re mensualité prévient',mailDe(r).slice(0,200));}
+ d=await don({...P,frequence:'mensuel',montant:'26',email:'paul.martin@exemple.com'});r=d.f&&d.f.j;{const cu=await clientDe(d);
+  ok(r&&r.numero&&cu&&cu.address&&cu.address.postal_code==='69003'&&cu.address.country==='FR'&&!/peut ne pas être valable/.test(mailDe(r)),'don mensuel français : code postal 69003 et pays FR dans Stripe, mail sans avertissement',cu&&cu.address);}
  T('7. Paiement refusé');
  const avant=(await admin()).j.recus.length;
  d=await don(P,'pm_card_chargeDeclined');ok(d.err&&/declin|refus/i.test(d.err.message)&&!d.f,'carte refusée par la banque : le paiement échoue',d.err&&d.err.message);
