@@ -21,9 +21,9 @@ function serveur(racine) {
   }).listen(0, '127.0.0.1', () => res(s)); });
 }
 // Houmach d'essai (Béréchit 1:1-2) avec Rachi, pour la page Torah
-const ESSAI_TORAH = { title: 'Houmach', ref: 'Béréchit 1:1-2', trLang: 'fr', rachi: true, sections: [{ head: 'Chapitre 1', headHe: 'פרק א', items: [
-  { n: 1, he: 'בְּרֵאשִׁית בָּרָא אֱלֹהִים אֵת הַשָּׁמַיִם וְאֵת הָאָרֶץ׃', tr: 'Au commencement, Dieu créa le ciel et la terre.', rachi: [{ dh: 'בְּרֵאשִׁית', he: 'אָמַר רַבִּי יִצְחָק לֹא הָיָה צָרִיךְ לְהַתְחִיל אֶת הַתּוֹרָה', tr: 'Rabbi Its\'hak a dit : la Torah aurait dû commencer.' }] },
-  { n: 2, he: 'וְהָאָרֶץ הָיְתָה תֹהוּ וָבֹהוּ', tr: 'Or la terre n\'était que solitude et chaos.', rachi: [{ dh: 'תֹהוּ וָבֹהוּ', he: 'תֹּהוּ לְשׁוֹן תְּמָהּ וְשִׁמָּמוֹן', tr: 'Tohou exprime l\'étonnement.' }] }] }] };
+const ESSAI_TORAH = { title: 'Houmach', ref: 'Béréchit 1:1-2', trLang: 'fr', rachi: true, rachiTrLang: 'fr', rachiNote: 'Rachi : traduction française d\'Émounatéha, faite depuis l\'hébreu.', sections: [{ head: 'Chapitre 1', headHe: 'פרק א', items: [
+  { n: 1, he: 'בְּרֵאשִׁית בָּרָא אֱלֹהִים אֵת הַשָּׁמַיִם וְאֵת הָאָרֶץ׃', tr: 'Au commencement, Dieu créa le ciel et la terre.', rachi: [{ dh: 'בְּרֵאשִׁית', he: 'אָמַר רַבִּי יִצְחָק לֹא הָיָה צָרִיךְ לְהַתְחִיל אֶת הַתּוֹרָה', dhTr: 'Au commencement', tr: 'Rabbi Its\'hak a dit : la Torah aurait dû commencer.' }] },
+  { n: 2, he: 'וְהָאָרֶץ הָיְתָה תֹהוּ וָבֹהוּ', tr: 'Or la terre n\'était que solitude et chaos.', rachi: [{ dh: 'תֹהוּ וָבֹהוּ', he: 'תֹּהוּ לְשׁוֹן תְּמָהּ וְשִׁמָּמוֹן', dhTr: 'Solitude et chaos', tr: 'Tohou exprime l\'étonnement et la stupeur.' }] }] }] };
 
 // relevé : quelle police pour chaque texte visible, et combien de lettres françaises / hébraïques / autres il contient
 async function releve(b, url, torah) {
@@ -61,7 +61,7 @@ async function releve(b, url, torah) {
     try { const m = {}; for (const f of (await c.send('CSS.getPlatformFontsForNode', { nodeId })).fonts) m[f.familyName] = (m[f.familyName] || 0) + f.glyphCount; it.polices = Object.entries(m); } catch (e) { continue; }   // une police découpée en plusieurs fichiers (lettres simples, accentuées) : additionnée
     out.push(it);
   }
-  const torahOk = torah ? await g.evaluate(() => ({ rachi: !!document.querySelector('.erachi'), verset: !!document.querySelector('#etxt .eb') })) : null;
+  const torahOk = torah ? await g.evaluate(() => ({ rachi: !!document.querySelector('.erachi'), rachiFr: !!document.querySelector('.erachi .ert'), verset: !!document.querySelector('#etxt .eb') })) : null;
   await g.close();
   return { items: out, torahOk };
 }
@@ -94,7 +94,7 @@ async function releve(b, url, torah) {
         if (enFr < it.fr || glyphesHorsRef > nonLettres) ko.push('français pas dans ' + REF_FR + ' : « ' + it.txt + ' » (' + it.polices.map(p => p[0] + ' ' + p[1]).join(', ') + ')');
       }
     }
-    if (x.torah && !(r.torahOk && r.torahOk.rachi && r.torahOk.verset)) ko.push('Houmach d\'essai avec Rachi non affiché : la police de Rachi n\'a pas pu être contrôlée (un contrôle qui ne tourne pas est un échec)');
+    if (x.torah && !(r.torahOk && r.torahOk.rachi && r.torahOk.rachiFr && r.torahOk.verset)) ko.push('Houmach d\'essai avec Rachi non affiché : la police de Rachi n\'a pas pu être contrôlée (un contrôle qui ne tourne pas est un échec)');
     if (!r.items.length) ko.push('aucun texte contrôlé sur la page');
     if (ko.length) nKo++;
     console.log((ko.length ? 'KO ' : 'ok ') + x.nom.padEnd(34) + r.items.length + ' textes' + (ko.length ? '\n     → ' + [...new Set(ko)].slice(0, 8).join('\n     → ') : ''));

@@ -685,7 +685,10 @@ html body .pagehead{padding-bottom:70px}
 .erachi{margin:8px 0 4px;padding:0 14px 0 0;background:none;border-inline-start:3px solid #c4a24a;font-family:'EmouHe','Frank Ruhl Libre','David Libre',Georgia,serif;font-size:17px;line-height:1.9;color:#1c3136;text-align:justify}
 .erachi .erl{display:block;margin-bottom:2px;font-size:13px;font-weight:700;color:#5b7480}
 .erachi p{margin:0}.erachi p+p{margin-top:6px}.erachi b{font-weight:800}
-.erachi .ert{font-family:Inter,system-ui,sans-serif;font-size:14.5px;line-height:1.6;color:#33464a;text-align:left}
+/* Rachi traduit, sous l'hébreu de Rachi : écriture du site (comme « Émounatéha »), même taille que le Rachi hébreu (17 px), sans trait de côté */
+.erachi .ert{font-family:'EmouFr','EmouHe','Inter',Georgia,serif;font-size:17px;line-height:1.75;color:#33464a;text-align:left;direction:ltr;margin:4px 0 12px;padding:8px 0 0;border-top:1px dashed rgba(196,162,74,.45)}
+.erachi .ert b{font-weight:800;color:#1c3136}
+.enote.erachi-note{margin-top:6px}
 .ehe .ev{margin:0}.ehe .ev+.ev,.ehe .erachi+.ev{margin-top:10px}.ehe .erachi{font-size:.8em;margin:8px 0 6px}
 .ep:last-child{border-bottom:0}
 .eph{margin:0;font-size:22px;line-height:1.85;color:#14282b;font-family:'EmouHe','Frank Ruhl Libre','David Libre',Georgia,serif;text-align:right}
@@ -888,7 +891,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeVm()});
         var verse=sc.items.length&&sc.items[0].n>0;
         /* Rachi sous le verset : mots commentés en gras, hébreu vocalisé (jamais confié à la traduction automatique) */
         function rachi(i,avecTr){if(!i.rachi||!i.rachi.length)return '';
-          return '<div class="erachi notranslate" translate="no" dir="rtl" lang="he"><span class="erl">רש״י</span>'+i.rachi.map(function(c){return '<p>'+(c.dh?'<b>'+esc(c.dh)+'</b> ':'')+esc(c.he)+'</p>'+(avecTr&&c.tr&&LG!=='he'?'<p class="ert" dir="ltr" lang="en">'+esc(c.tr)+'</p>':'')}).join('')+'</div>'}
+          return '<div class="erachi notranslate" translate="no" dir="rtl" lang="he"><span class="erl">רש״י</span>'+i.rachi.map(function(c){return '<p>'+(c.dh?'<b>'+esc(c.dh)+'</b> ':'')+esc(c.he)+'</p>'+(avecTr&&c.tr&&LG!=='he'?'<p class="ert" dir="ltr" lang="'+(j.rachiTrLang||'en')+'">'+(c.dhTr?'<b>'+esc(c.dhTr)+'</b> — ':'')+esc(c.tr)+'</p>':'')}).join('')+'</div>'}
         var aRachi=sc.items.some(function(i){return i.rachi&&i.rachi.length});
         function blk(k,cls,dir,lang){
           if(k==='he'&&aRachi){var y='<div class="eb '+cls+' notranslate" translate="no" dir="rtl" lang="he">';sc.items.forEach(function(i){if(i.he)y+='<p class="ev">'+(i.n?'<sup class="vn">'+i.n+'</sup>':'')+esc(i.he)+'</p>'+rachi(i,false)});return y+'</div>'}
@@ -902,6 +905,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeVm()});
         sc.items.forEach(function(i){il+='<div class="ep">'+(i.he?'<p class="eph notranslate" translate="no" dir="rtl" lang="he">'+(i.n?'<sup class="vn">'+i.n+'</sup>':'')+esc(i.he)+'</p>':'')+(i.tr&&LG!=='he'?'<p class="ept'+NT+'" lang="'+j.trLang+'">'+(i.n?'<sup class="vn">'+i.n+'</sup>':'')+esc(i.tr)+'</p>':'')+rachi(i,true)+'</div>'});
         o+=il+'</div>'+blk('he','ehe','rtl','he')+blk('tr','etr','ltr',j.trLang);
       });
+      if(LG!=='he'&&j.rachiNote)o+='<p class="enote erachi-note notranslate" translate="no">'+esc(j.rachiNote)+'</p>';
       if(LG==='he'){}else if(j.trNote)o+='<p class="enote'+NT+'">'+esc(j.trNote)+'</p>';else if(j.trLang==='en')o+='<p class="enote">Traduction anglaise (Kehot).</p>';
       el.className='etxt '+(LG==='he'?'l-he':'l-both');
       el.innerHTML=o;

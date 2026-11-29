@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const rachiFr = require('./rachi-fr');   // Rachi en français, traduit depuis l'hébreu (page Torah)
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
@@ -1314,7 +1315,8 @@ async function chabadTexte(type, jour, jeton, lang) {
     const c1 = +m[2], v1 = +m[3], c2 = m[4] ? +m[4] : c1, v2 = m[5] ? +m[5] : v1;
     const x = await sefaria(`${bk} ${c1}:${v1}-${c2 === c1 ? '' : c2 + ':'}${v2}`, VQ);
     v = { title: 'Houmach', ref: it.desc.replace(/\s+with Rashi$/i, ''), trLang: x.trLang, sections: sections(x.he, x.tr, c1, v1, 'Chapitre') };
-    // Rachi, sous chaque verset : hébreu vocalisé de Sefaria (mots commentés en gras) ; traduction anglaise seulement pour la version anglaise du site (il n'existe pas de Rachi en français chez Sefaria)
+    // Rachi, sous chaque verset : hébreu vocalisé de Sefaria (mots commentés en gras). Traduction : anglaise (Sefaria) pour la version anglaise du site ;
+    // française pour la version française, traduite depuis l'hébreu (rachi-fr.js, gardée en base ; il n'existe pas de Rachi en français chez Sefaria)
     try {
       const rx = await sefaria(`Rashi on ${bk} ${c1}:${v1}-${c2 === c1 ? '' : c2 + ':'}${v2}`, lang === 'en' ? 'version=english&version=hebrew' : 'version=hebrew');
       const parCh = t => !Array.isArray(t) || !t.length ? [] : c2 !== c1 ? t : (v1 === v2 && !Array.isArray(t[0]) ? [[t]] : [t]);   // toujours [chapitre][verset][commentaires]
@@ -1325,6 +1327,14 @@ async function chabadTexte(type, jour, jeton, lang) {
         if (r.length) i.rachi = r;
       }));
       v.rachi = v.sections.some(sc => sc.items.some(i => i.rachi));
+      if (lang === 'fr' && v.rachi) {
+        const tous = v.sections.flatMap(sc => sc.items.flatMap(i => i.rachi || []));
+        try {
+          const fr = await rachiFr.rachiFrancais('rachi:fr:' + bk + ':' + c1 + ':' + v1 + '-' + c2 + ':' + v2, tous, { envoyer: rachiFr.envoyeurGateway(jeton, TRAD_MODEL), lire: tradLire, ecrire: tradEcrire });
+          tous.forEach((c, k) => { c.tr = fr[k].fr; c.dhTr = fr[k].dh; });
+          v.rachiTrLang = 'fr'; v.rachiNote = 'Rachi : traduction française d\'Émounatéha, faite depuis l\'hébreu.';
+        } catch (e) { console.error('[houmach] Rachi en français', e.message); }   // en cas d'échec : Rachi en hébreu seul
+      }
     } catch (e) { console.error('[houmach] Rachi', e.message); }
   } else if (type === 'tehilim') {
     const nums = (it.desc.match(/\d+/g) || []).map(Number); if (!nums.length) throw new Error('portion illisible');
@@ -1372,7 +1382,7 @@ async function chabadTexte(type, jour, jeton, lang) {
   }
   if (!v.sections.length) throw new Error('texte vide');
   if (lang === 'en' && type !== 'tanya' && v.trLang === 'en' && !v.trNote) v.trNote = 'English translation: Sefaria.';
-  v.jour = jour; v.lang = lang; if (!(type === 'tanya' && lang !== 'en' && v.trLang !== 'fr')) texteCache.set(type + jour + lang, { at: Date.now(), v }); if (texteCache.size > 30) texteCache.delete(texteCache.keys().next().value);
+  v.jour = jour; v.lang = lang; if (!(type === 'tanya' && lang !== 'en' && v.trLang !== 'fr') && !(type === 'houmach' && lang === 'fr' && v.rachi && v.rachiTrLang !== 'fr')) texteCache.set(type + jour + lang, { at: Date.now(), v }); if (texteCache.size > 30) texteCache.delete(texteCache.keys().next().value);
   return v;
 }
 
