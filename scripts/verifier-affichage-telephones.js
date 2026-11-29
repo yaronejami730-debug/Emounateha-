@@ -224,7 +224,10 @@ async function main() {
     await p.setRequestInterception(true);
     p.on('request', r => { const u = r.url(); if (u.startsWith(base) || u.startsWith('data:') || /fonts\.(googleapis|gstatic)|hebcal|ytimg/.test(u)) r.continue(); else r.abort(); });
     p.on('dialog', d => d.dismiss());
+    // erreurs JavaScript de la page (un script qui plante = un bouton ou un bandeau qui ne s'affiche pas) : KO
+    let erreursJs = []; p.on('pageerror', e => erreursJs.push(String(e && e.message || e).split('\n')[0].slice(0, 120)));
     for (const x of parcours) {
+      erreursJs = [];
       const lecteur = !!(x.ouvrir || x.format) || /^\/musique\/[a-z0-9-]+\/$/.test(x.u);
       const capturer = async (ko, pleine) => {
         if (!(captures === 'toutes' || (captures === 'ko' && ko.length))) return;
@@ -252,6 +255,7 @@ async function main() {
           await pause(250);
         }
         r1 = await mesurer(p, x, bas1);
+        if (erreursJs.length) r1.ko.push('erreur JavaScript sur la page : ' + [...new Set(erreursJs)].slice(0, 3).join(' | '));
         await capturer(r1.ko, false);
         // même page, écran entier
         await p.setViewport({ width: E.w, height: E.h, deviceScaleFactor: dsf, isMobile: true, hasTouch: true });

@@ -103,6 +103,15 @@ async function polices() {
   else total += oks.length;
 }
 
+/* 6. Syntaxe de tout le JavaScript servi aux visiteurs (un script cassé = un bouton ou un formulaire qui disparaît). Quelques secondes. */
+let ligneSyntaxe = '';
+async function syntaxe() {
+  const r = await lancer([path.join(__dirname, 'verifier-syntaxe.js')], RACINE, 120000); garder('syntaxe', r.sortie);
+  const bon = r.code === 0 && /TOUT OK/.test(r.sortie);
+  ligneSyntaxe = (bon ? ' PASSE ' : ' ÉCHEC ') + 'syntaxe JavaScript'.padEnd(28) + r.sortie.trim().split('\n').pop();
+  if (!bon) { problemes.push('syntaxe JavaScript : ' + r.sortie.trim().split('\n').pop()); ligneSyntaxe += '\n' + r.sortie.split('\n').filter(l => /^KO /.test(l)).slice(0, 10).map(l => '       ' + l.trim()).join('\n'); }
+}
+
 /* 4. Veille légale des reçus CERFA sur Légifrance (API PISTE). Changement → mail d'alerte à l'association, la porte reste ouverte.
       Identifiants PISTE absents → avertissement (décision de Yarone du 29 nov 2026). Identifiants présents mais contrôle impossible → porte fermée. */
 let ligneLegifrance = '';
@@ -115,10 +124,10 @@ async function legifrance() {
 
 (async () => {
   console.log('Porte de déploiement : ' + fichiers.length + ' fichiers de tests de paiement, contrôle des téléphones, rapidité, veille Légifrance' + (SERIE ? ' (en série)' : ' (en parallèle)') + '\n');
-  if (SERIE) { await paiements(); await affichagePuisRapidite(); await polices(); await legifrance(); }
-  else await Promise.all([paiements(), affichagePuisRapidite().then(polices), legifrance()]);   // polices après la rapidité (mesures au calme)
+  if (SERIE) { await syntaxe(); await paiements(); await affichagePuisRapidite(); await polices(); await legifrance(); }
+  else await Promise.all([syntaxe(), paiements(), affichagePuisRapidite().then(polices), legifrance()]);   // polices après la rapidité (mesures au calme)
   libererPorts();
-  console.log(lignesAffichage + '\n' + lignesRapidite + '\n' + lignePolices + '\n' + ligneLegifrance);
+  console.log(ligneSyntaxe + '\n' + lignesAffichage + '\n' + lignesRapidite + '\n' + lignePolices + '\n' + ligneLegifrance);
   const duree = Math.round((Date.now() - DEBUT) / 1000);
   console.log('\nSorties complètes : ' + JOURNAUX);
   console.log('\n' + total + ' contrôles, ' + echecs + ' en échec — porte passée en ' + Math.floor(duree / 60) + ' min ' + (duree % 60) + ' s');

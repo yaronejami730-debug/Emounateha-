@@ -95,6 +95,7 @@ De « je lance la porte » à « le site en ligne est contrôlé » : **10 minut
 - Dans le CSS, ne jamais écrire `font-family: 'Cinzel'` ou `'Frank Ruhl Libre'` seuls : ces noms n'existent pas sur le site, le navigateur prend alors Georgia ou Times. Toujours `'EmouFr','EmouHe','Inter',…`.
 - Contrôle automatique lancé par la porte : `node scripts/verifier-polices.js`. Il relève la police de l'accueil, puis demande à Chrome la police **réellement affichée** pour chaque texte de chaque page. La page Torah reçoit un Houmach d'essai avec Rachi pour contrôler aussi ces textes. Un seul texte dans une autre police = KO = pas de déploiement.
 - Le CRM (back-office) n'est pas concerné.
+- **Attention au JavaScript** : quand le style est écrit dans un texte JavaScript entre apostrophes, écrire les noms de police sans apostrophes (`EmouFr,EmouHe,Inter,Georgia,serif`). Le 29 nov 2026, des apostrophes ajoutées ont cassé 6 scripts : la porte l'a bloqué. Depuis, elle vérifie la **syntaxe de tout le JavaScript** (`node scripts/verifier-syntaxe.js`), et le contrôle des téléphones met KO toute page qui a une **erreur JavaScript**.
 
 ### Au moindre doute
 On ne déploie pas, on appelle Yarone et on explique.
