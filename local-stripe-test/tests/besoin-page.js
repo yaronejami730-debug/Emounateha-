@@ -31,7 +31,8 @@ async function don(montant) { const i = await call('POST', '/api/intent', { ...P
 
   T('Vrai navigateur : la page reste ouverte, un don arrive, on revient → nouveau total sans recharger');
   let d = await don(25); ok(d.st === 200 && d.j && d.j.numero, 'premier don de 25 € par le lien de la cagnotte : payé, reçu ' + (d.j && d.j.numero), d);
-  browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new' });
+  // lancement de Chrome : un 2e essai si la machine est chargée (porte de déploiement, plusieurs navigateurs en même temps) — le contrôle lui-même ne change pas
+  try { browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new' }); } catch (e) { await wait(3000); browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new' }); }
   const p = await browser.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); await p.setViewport({ width: 390, height: 844, isMobile: true });
   const t0 = Date.now(); await p.goto(B + '/besoin/essai-rapidite', { waitUntil: 'load' }); const tPage = Date.now() - t0;
   const total = () => p.evaluate(() => { const s = document.querySelector('.bs-n strong'); return s ? s.textContent.replace(/\s/g, '') : null; });
