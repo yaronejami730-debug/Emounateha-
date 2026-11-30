@@ -1,0 +1,11 @@
+{
+  "2026-12-09-place-charles-michel-paris-15e": { "accepter": true, "note": "Place Charles Michels : même place (orthographe officielle)" },
+  "2026-12-10-place-theodore-herzl-paris-3e": { "accepter": true, "note": "Place Theodor Herzl : même place" },
+  "2026-12-05-place-de-la-mairie-93380-pierrefitte-sur-seine": { "accepter": true, "note": "mairie de Pierrefitte-sur-Seine (commune déléguée de Saint-Denis depuis 2025)" },
+  "2026-12-06-place-de-l-etoile-paris-8e-angle-champs-elysees-": { "lat": 48.8741, "lon": 2.2972, "note": "place Charles-de-Gaulle, angle Champs-Élysées / avenue de Friedland" },
+  "2026-12-08-porte-d-aubervilliers-aubervilliers-avenue-victo": { "lat": 48.9008, "lon": 2.3712, "note": "début de l'avenue Victor-Hugo à la porte d'Aubervilliers", "a_verifier": true },
+  "2026-12-06-porte-de-la-villette-aubervilliers-face-a-l-hote": { "lat": 48.9012, "lon": 2.3862, "note": "face à l'hôtel B&B de la porte de la Villette (position relevée à la main)", "a_verifier": true },
+  "2026-12-09-porte-de-la-villette-aubervilliers-face-a-l-hote": { "lat": 48.9012, "lon": 2.3862, "note": "face à l'hôtel B&B de la porte de la Villette (position relevée à la main)", "a_verifier": true },
+  "2026-12-06-tour-eiffel-place-jacques-rueff-paris-7e-metro-e": { "lat": 48.8556, "lon": 2.2986, "note": "Champ-de-Mars, place Jacques-Rueff (position relevée à la main)", "a_verifier": true },
+  "2026-12-07-place-jean-lorrain-paris-16e-marche-d-auteuil": { "lat": 48.8476, "lon": 2.2636, "note": "place Jean-Lorrain, marché d'Auteuil (position relevée à la main)", "a_verifier": true }
+}

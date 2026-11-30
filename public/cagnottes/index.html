@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://don.emounateha.fr"><!-- chaque carte mène à la page de don de la cagnotte : connexion préparée à l'avance --><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toutes les cagnottes — Émounatéha</title>
+<meta name="description" content="Les cagnottes ouvertes d'Émounatéha : chaque cagnotte aide une personne ou une famille. Choisissez celle que vous voulez soutenir.">
+<link rel="icon" href="/logo-icone.png?v=1">
+<style>*{box-sizing:border-box;margin:0}body{font-family:Inter,system-ui,sans-serif;color:#14272a;background:#f5f8f8;line-height:1.6}
+header{background:#1f6a72 url(/header.jpg) center/cover;padding:16px 22px}header a{color:#fff;text-decoration:none;display:inline-flex;gap:12px;align-items:center;font-weight:600;min-height:44px}header img{width:42px;height:42px;border-radius:50%;background:#fff}
+main{max-width:1080px;margin:0 auto;padding:34px 18px 70px}
+h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(26px,6vw,36px);color:#1f6a72;margin-bottom:6px;text-align:center}
+.intro{text-align:center;color:#3d5559;max-width:620px;margin:0 auto 28px;font-size:15px}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.cag{display:flex;flex-direction:column;background:#fff;border:1px solid #e1e9e9;border-radius:18px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 6px 18px rgba(20,39,42,.06);transition:transform .15s,box-shadow .15s}
+.cag:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(20,39,42,.12)}
+.cag:focus-visible{outline:3px solid #d0a848;outline-offset:3px}
+.vis{aspect-ratio:4/3;background:linear-gradient(180deg,#eef5f5,#e2eded);display:flex;align-items:center;justify-content:center}
+.vis img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}
+.vis img.logo{width:42%;max-width:150px;height:auto;opacity:.95}
+.txt{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
+.txt h2{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:18px;line-height:1.3;color:#1b3a3e}
+.txt .pour{font-size:13px;color:#1f6a72;font-weight:600}
+.txt p{font-size:14px;color:#3d5559;display:-webkit-box;-webkit-line-clamp:4;line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.voir{margin-top:auto;padding-top:10px;font-weight:700;font-size:14px;color:#1f6a72}
+.vide{text-align:center;color:#5a7175;background:#fff;border:1px solid #e1e9e9;border-radius:16px;padding:26px 18px}
+footer{text-align:center;color:#6b8184;font-size:13px;padding:24px}footer a{color:#1f6a72}
+@media(max-width:800px){*{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}main{padding-top:26px}}
+</style><link rel="stylesheet" href="/fade.css?v=3">
+<link rel="stylesheet" href="/typo.css?v=76">
+<script src="/typo.js?v=5" defer></script>
+<script src="/wa-bouton.js?v=3" defer></script>
+<!-- seo:start -->
+<link rel="canonical" href="https://www.emounateha.fr/cagnottes/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Émounatéha">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:url" content="https://www.emounateha.fr/cagnottes/">
+<meta property="og:title" content="Toutes les cagnottes — Émounatéha">
+<meta property="og:description" content="Les cagnottes ouvertes d'Émounatéha : choisissez celle que vous voulez soutenir.">
+<meta property="og:image" content="https://www.emounateha.fr/logo.png?v=2">
+<meta property="og:image:alt" content="Logo Émounatéha">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Toutes les cagnottes — Émounatéha">
+<meta name="twitter:description" content="Les cagnottes ouvertes d'Émounatéha : choisissez celle que vous voulez soutenir.">
+<meta name="twitter:image" content="https://www.emounateha.fr/logo.png?v=2">
+<!-- seo:end -->
+<script src="/consentement.js?v=4"></script>
+<script src="/attribution.js?v=2" defer></script>
+<link rel="preload" href="/polices/cinzel-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/ecriture.css?v=21">
+</head>
+<body><header><a href="/"><img src="/logo-web.webp?v=1" alt=""><span>Émounatéha</span></a></header>
+<main>
+  <h1>Toutes les cagnottes</h1>
+  <p class="intro">Chaque cagnotte aide une personne ou une famille. Choisissez celle que vous voulez soutenir : la page de la cagnotte vous explique tout.</p>
+  <div class="grille" id="grille" aria-live="polite"></div>
+</main>
+<footer><a href="/">← Retour au site</a></footer>
+<script>
+/* Toutes les cagnottes ouvertes, SANS AUCUN CHIFFRE (ni objectif ni montant) : on clique sur une cagnotte pour voir sa page.
+   Photo : déposer /cagnottes/photos/<slug>.webp (ou .jpg) ; tant qu'il n'y en a pas, le logo d'Émounatéha s'affiche à la place. */
+(function () {
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var g = document.getElementById('grille');
+  var vide = function (t) { g.innerHTML = '<p class="vide" style="grid-column:1/-1">' + t + '</p>'; };
+  vide('Chargement des cagnottes…');
+  fetch('/api/cagnottes', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+    var L = (j && j.list) || [];
+    if (!L.length) { vide('Aucune cagnotte ouverte pour le moment. Revenez bientôt.'); return; }
+    g.innerHTML = L.map(function (b) {
+      var lien = /^https:\/\/don\.emounateha\.fr\//.test(b.lien || '') ? b.lien : 'https://don.emounateha.fr/besoin/' + encodeURIComponent(b.slug);
+      return '<a class="cag" href="' + esc(lien) + '">'
+        + '<div class="vis"><img class="logo" src="/logo-web.webp?v=1" alt="" width="150" height="150" loading="lazy" data-photo="/cagnottes/photos/' + esc(b.slug) + '.webp"></div>'
+        + '<div class="txt"><h2>' + esc(b.titre) + '</h2>'
+        + (b.beneficiaire ? '<span class="pour">Pour ' + esc(b.beneficiaire) + '</span>' : '')
+        + (b.description ? '<p>' + esc(b.description) + '</p>' : '')
+        + '<span class="voir">Voir la cagnotte ›</span></div></a>';
+    }).join('');
+    // photo de la cagnotte si elle existe, sinon on garde le logo
+    [].forEach.call(g.querySelectorAll('img[data-photo]'), function (im) {
+      var essai = new Image(), src = im.getAttribute('data-photo');
+      essai.onload = function () { im.src = src; im.className = ''; im.removeAttribute('width'); im.removeAttribute('height'); };
+      essai.onerror = function () { var jpg = src.replace(/\.webp$/, '.jpg'); if (jpg === src) return; var e2 = new Image(); e2.onload = function () { im.src = jpg; im.className = ''; im.removeAttribute('width'); im.removeAttribute('height'); }; e2.src = jpg; };
+      essai.src = src;
+    });
+  }).catch(function () { vide('Les cagnottes n\'ont pas pu être chargées. Rechargez la page.'); });
+})();
+</script>
+<script src="/langue.js?v=11" defer></script>
+<script src="/club-bandeau.js?v=7" defer></script>
+<script src="/bsd.js?v=8" defer></script>
+</body></html>

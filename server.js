@@ -12,6 +12,7 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC = path.join(ROOT, 'public');
 const CRM_DIR = path.join(ROOT, 'crm-app'); // l'interface du CRM n'est servie qu'aux personnes connectées
 
+const HANOUKA = require('./hanouka-allumages');   // tournée de Hanouka : allumages publics et trajets
 const SERVERLESS = !!process.env.VERCEL; // sur Vercel : pas de disque, pas de timers, base rechargée à chaque requête
 if (!SERVERLESS) fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -738,6 +739,8 @@ async function tick(force = false) {
     await factureAbby();
     await verifierVirements();
     await verifierEchecs();
+    if (pool) { try { await HANOUKA.veille(pool, parisDay, parisHour); } catch (e) { console.error('[tournée]', e.message); } }
+    if (pool) { try { const n = await HANOUKA.envoyerRappels(pool, envVar); if (n && n.envoyes) console.log('[tournée] rappels envoyés', n.envoyes); } catch (e) { console.error('[tournée] rappels', e.message); } }   // notifications de la tournée (heure de départ, repartir, retour)   // la veille de chaque soir de Hanouka, 20 h : trajets du lendemain recalculés
     const s = db.settings;
     const q = await brevoQuota(force); await alerteQuota(q);
     const h = parisHour();
@@ -1512,6 +1515,21 @@ async function besoinsAccueil(req, res) {
   }
   res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=300' }); res.end(JSON.stringify({ list: v }));
 }
+// public : TOUTES les cagnottes ouvertes, pour la page /cagnottes/ (bouton « Toutes les cagnottes » à côté de Club ’Haï, demande de Yarone du 1er déc 2026).
+// SANS AUCUN CHIFFRE (ni objectif, ni montant collecté, ni nombre de dons) : titre, texte, nom du bénéficiaire seulement s'il est saisi pour être affiché.
+// La cagnotte du Club ’Haï (abonnement) n'y figure pas : elle a son propre bouton.
+const tousCache = { at: 0, v: null };
+async function besoinsTous(req, res) {
+  if (pool && (!tousCache.v || Date.now() - tousCache.at > 60000)) {
+    try {
+      await ensureBesoins();
+      const rows = (await pool.query("select slug, titre, description, case when nom_public then beneficiaire else '' end as beneficiaire from public.besoins where actif and slug <> 'club-emounateha' order by created_at desc, slug limit 200")).rows;
+      tousCache.v = rows.map(b => ({ slug: b.slug, titre: b.titre, beneficiaire: b.beneficiaire || '', description: b.description || '', lien: DON_URL + '/besoin/' + b.slug }));
+      tousCache.at = Date.now();
+    } catch (e) { console.error('[besoins tous]', e.message); }
+  }
+  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=300' }); res.end(JSON.stringify({ list: tousCache.v || [] }));
+}
 // public : ce que la page de don affiche (le nom du bénéficiaire seulement s'il a été saisi pour être affiché)
 async function besoinPublic(req, res, url) {
   const slug = String(url.searchParams.get('slug') || '');
@@ -2262,7 +2280,9 @@ async function handle(req, res) {
       try { const v = await require('./news').actualites(); res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600' }); return res.end(JSON.stringify(v)); }
       catch (e) { return send(res, 502, { error: 'Actualités indisponibles pour le moment' }); }
     }
+    if (url.pathname.startsWith('/api/allumages') && await HANOUKA.publiques(req, res, url, { pool, send, authorized, envVar })) return;   // public : tournée de Hanouka (allumages, trajets, point de départ)
     if (url.pathname === '/api/besoins-accueil' && req.method === 'GET') return await besoinsAccueil(req, res);   // public : cagnottes mises en avant sur l'accueil
+    if (url.pathname === '/api/cagnottes' && req.method === 'GET') return await besoinsTous(req, res);   // public : toutes les cagnottes ouvertes, sans chiffres
     if (url.pathname === '/api/besoin' && req.method === 'GET') return await besoinPublic(req, res, url);   // public : une mini-cagnotte (titre, texte, objectif)
     if (url.pathname === '/api/position') {   // ville par défaut des horaires : position approximative donnée par notre hébergeur, jamais enregistrée, aucun service tiers
       const la = parseFloat(req.headers['x-vercel-ip-latitude']), lo = parseFloat(req.headers['x-vercel-ip-longitude']);
@@ -2367,6 +2387,7 @@ async function handle(req, res) {
       if (SERVERLESS && !envVar('CRM_PASSWORD') && (await usersCount()) === 0) return send(res, 503, { error: 'Aucun compte : définissez CRM_PASSWORD ou invitez un administrateur' });
       if (!(await authorized(req))) return url.pathname.startsWith('/api/') ? send(res, 401, { error: 'Connexion requise' }) : reply(res, 302, '', 'text/plain', { location: '/login' });
     }
+    if (url.pathname.startsWith('/api/allumages/') && pool && await HANOUKA.admin(req, res, url, { pool, send, readBody })) return;   // admin : corriger l'heure ou la position d'un allumage sans redéployer
     if (url.pathname === '/api/trafic' && req.method === 'GET') return await trafic(req, res, url);
     if (url.pathname === '/api/cerfa' || url.pathname.startsWith('/api/cerfa/')) return await cerfaProxy(req, res, url);
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);

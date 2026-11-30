@@ -1,0 +1,15 @@
+{
+  "name": "Tournée de Hanouka — Émounatéha",
+  "short_name": "Tournée Hanouka",
+  "description": "La tournée des allumages publics de Hanouka : départ, horaires, trajets avec le trafic, rappels.",
+  "lang": "fr",
+  "start_url": "/tournee-de-hanouka/",
+  "scope": "/tournee-de-hanouka/",
+  "display": "standalone",
+  "background_color": "#0a1420",
+  "theme_color": "#0a1420",
+  "icons": [
+    { "src": "/crm-icone-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/crm-icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

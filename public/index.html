@@ -269,7 +269,9 @@ body{overflow-x:hidden}
 .pillgold *{font-family:inherit!important}.pillgold .h{font:900 20px/1 EmouHe,"Frank Ruhl Libre","Times New Roman",serif!important}
 .pillgold:hover{background:linear-gradient(180deg,#fbeba8 0%,#f0dc8a 40%,#dcb856 100%);border-color:#f0dc8a}.pillgold:active{transform:scale(.97)}
 .urgl.urgclub{justify-content:flex-start!important}
-@media(min-width:801px){.urgl.urgclub{justify-content:center!important}}   /* ordinateur : le bouton Club ’Haï au milieu ; téléphone : à gauche */
+@media(min-width:801px){.urgl.urgclub{justify-content:center!important}}   /* ordinateur : les boutons Club ’Haï et « Toutes les cagnottes » au milieu ; téléphone : à gauche */
+@media(max-width:600px){#urgent .urgl.urgclub{flex-wrap:nowrap;gap:8px}#urgent .pillgold{padding:10px 14px!important;font-size:12px!important;letter-spacing:.02em!important;white-space:nowrap;flex:0 1 auto;min-width:0}#urgent .pillgold .h{font-size:17px!important}}   /* téléphone : les deux boutons côte à côte */
+@media(max-width:350px){#urgent .pillgold{padding:9px 10px!important;font-size:10.5px!important}}
 .urgl{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:620px;margin:0 auto}
 /* une cagnotte = un bouton doré, comme « Faire un don » : seulement son nom */
 .urgl{flex-direction:row!important;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;max-width:980px!important}
@@ -814,7 +816,7 @@ body>header,body>section,body>footer,body>main,body>.parmailwrap{overflow-x:clip
   <div class="pc"><span class="plab">Votre ville</span><label class="citysel" title="Cliquez pour changer de ville"><span class="cityname" id="parcityname" aria-hidden="true"></span><select id="parcity" aria-label="Choisir votre ville"></select><span class="chev">▾</span></label><small id="parnote"></small></div>
   <a class="parall" href="/horaires/">Voir tous les horaires de votre ville <span aria-hidden="true">→</span></a>
 </div></div></section>
-<section class="urgsec" id="urgent" aria-label="Club ’Haï"><div class="wrap"><div class="urgl urgclub" id="urgl"><a class="pillgold" href="https://clubhai.emounateha.fr/" data-club-pill><span class="h" lang="he" dir="rtl">יח</span><span>Club ’Haï</span></a></div></div></section>
+<section class="urgsec" id="urgent" aria-label="Club ’Haï"><div class="wrap"><div class="urgl urgclub" id="urgl"><a class="pillgold" href="https://clubhai.emounateha.fr/" data-club-pill><span class="h" lang="he" dir="rtl">יח</span><span>Club ’Haï</span></a><a class="pillgold" href="/cagnottes/" data-cagnottes-pill>Toutes les cagnottes</a></div></div></section>
 <section class="qa" aria-label="Accès rapides"><div class="wrap">
   <a href="/colis/"><img class="qi" src="/tuiles/colis.png?v=4" alt="" width="40" height="40" loading="eager"><span>Colis de Chabbat<small>et de fêtes, aux familles</small></span></a>
   <a href="/torah/"><img class="qi" src="/tuiles/torah.png?v=4" alt="" width="40" height="40" loading="eager"><span>Diffusion de la Torah<small>Vidéo et cours chaque jour</small></span></a>

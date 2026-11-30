@@ -120,6 +120,13 @@
     <image:image><image:loc>https://www.emounateha.fr/logo.png</image:loc></image:image>
   </url>
   <url>
+    <loc>https://www.emounateha.fr/cagnottes/</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+    <image:image><image:loc>https://www.emounateha.fr/logo.png</image:loc></image:image>
+  </url>
+  <url>
     <loc>https://www.emounateha.fr/mentions-legales/</loc>
     <lastmod>2026-11-10</lastmod>
     <changefreq>yearly</changefreq>

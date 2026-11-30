@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tournée de Hanouka 2026 — Émounatéha</title>
+<!-- page non référencée : accessible seulement par son lien (aucun lien depuis le site, absente du plan du site, exclue des moteurs) -->
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="description" content="Le circuit des allumages publics de Hanouka, soir par soir.">
+<meta name="theme-color" content="#0a1420">
+<meta property="og:title" content="Tournée de Hanouka 2026">
+<meta property="og:description" content="Les allumages publics de Paris et d'Île-de-France, soir par soir : notre circuit en voiture.">
+<meta property="og:image" content="https://www.emounateha.fr/hanouka/film.jpg">
+<link rel="icon" href="/logo-icone.png?v=1">
+<link rel="manifest" href="/tournee-de-hanouka/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/crm-icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tournée Hanouka">
+<link rel="preload" href="/polices/cinzel-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/hanouka/film.jpg" as="image">
+<link rel="stylesheet" href="/ecriture.css?v=21">
+<link rel="stylesheet" href="/tournee-de-hanouka/vendor/leaflet.css">
+<link rel="stylesheet" href="/tournee-de-hanouka/vendor/MarkerCluster.css">
+<link rel="stylesheet" href="/tournee-de-hanouka/tournee.css?v=16">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-fond" aria-hidden="true"></div>
+  <a class="marque" href="/" aria-label="Émounatéha"><img src="/logo-icone.png?v=1" alt="" width="34" height="34"><span>Émounatéha</span></a>
+  <div class="hero-txt">
+    <p class="he" lang="he" dir="rtl">חנוכה</p>
+    <h1>Tournée de Hanouka</h1>
+    <p class="sous">Les allumages publics de Paris et d'Île-de-France<br><span>5 – 10 décembre 2026</span></p>
+  </div>
+</header>
+
+<main>
+  <nav class="soirs" role="tablist" aria-label="Choisir le soir" id="soirs"></nav>
+  <a class="mode-parade" href="/tournee-de-hanouka/parade/"><span aria-hidden="true">🎉</span> Mode parade <small>samedi 5 au soir, 2ᵉ bougie</small></a>
+
+  <section class="panneau" aria-label="Réglages du circuit">
+    <div class="ligne-r">
+      <span class="etiq">Départ</span>
+      <div class="seg" role="group" aria-label="Point de départ" id="departs">
+        <button type="button" data-d="jaures">141 Jean-Jaurès</button><button type="button" data-d="crimee">38 Crimée</button><button type="button" data-d="jaures180">180 Jean-Jaurès</button>
+      </div>
+    </div>
+    <div class="ligne-r">
+      <span class="etiq">Allumages</span>
+      <div class="seg" role="group" aria-label="Nombre d'allumages visé" id="niveau"><button type="button" data-v="normal">Normal</button><button type="button" data-v="plus">Plus</button><button type="button" data-v="max">Maximum</button></div>
+    </div>
+    <p class="regle" id="regle"></p>
+    <label class="ligne-r interrupteur"><span class="etiq">Toujours inclure Aubervilliers</span><input type="checkbox" id="auber" checked><i aria-hidden="true"></i></label>
+    <label class="ligne-r interrupteur"><span class="etiq">Rester dans Paris et la proche banlieue</span><input type="checkbox" id="zone" checked><i aria-hidden="true"></i></label>
+    <button type="button" class="cta" id="optimal"><span aria-hidden="true">✦</span> Réoptimiser la tournée</button>
+  </section>
+
+  <section class="carte-z" aria-label="Carte">
+    <div id="carte" role="region" aria-label="Carte des allumages du soir"></div>
+    <button type="button" class="sur-carte" id="idf">Toute l'Île-de-France</button>
+  </section>
+  <div class="suivis" id="suivis"></div>
+  <div class="legende" aria-hidden="true">
+    <span><i class="lg dans">1</i>tournée</span>
+    <span><i class="lg ok">+</i>s'ajoute tel quel</span>
+    <span><i class="lg change">↻</i>possible, tournée réorganisée</span><span><i class="lg zig">↯</i>possible, en zigzag</span><span><i class="lg loin">×</i>impossible à l'heure</span>
+    <span><i class="lg conf"></i>horaire à confirmer</span>
+    <span><i class="lg grand"></i>grand allumage</span>
+  </div>
+
+  <div id="contenu"><p class="charge">Chargement des allumages…</p></div>
+</main>
+
+<footer>
+  <p>Horaires issus de l'affiche des allumages publics de Hanouka 2026. Durées calculées avec le trafic prévu à l'heure de chaque trajet (Mapbox, historique du trafic à cette heure-là, et trafic en direct le soir même), plus 5 minutes par trajet pour rejoindre la voiture et se garer : à vérifier avant de partir.</p>
+  <p>Pas d'allumage public les vendredis 4 et 11 décembre (Chabbat). <a href="/">Émounatéha</a> · <a href="/tournee-de-hanouka/?purge=1">Remettre la page à zéro</a></p>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="feuille" id="feuille" hidden role="dialog" aria-modal="true" aria-label="Ajout impossible"><div class="feuille-c"></div></div>
+
+<script src="/tournee-de-hanouka/vendor/leaflet.js"></script>
+<script src="/tournee-de-hanouka/vendor/leaflet.markercluster.js"></script>
+<script src="/tournee-de-hanouka/circuit.js?v=12"></script>
+<script src="/tournee-de-hanouka/tournee.js?v=22"></script>
+</body>
+</html>

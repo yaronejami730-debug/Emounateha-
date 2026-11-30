@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parade de Hanouka — Émounatéha</title>
+<!-- page non référencée : accessible seulement par son lien -->
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#0a1420">
+<link rel="icon" href="/logo-icone.png?v=1">
+<link rel="stylesheet" href="/ecriture.css?v=21">
+<link rel="stylesheet" href="/tournee-de-hanouka/vendor/leaflet.css">
+<style>
+:root{--or:#e8cc7f;--texte:#f4efe3;--mut:#aab6c3;--fond:#070d16;--carte:#0f1a29;--bord:rgba(232,204,127,.22)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fond);color:var(--texte);font-family:Inter,system-ui,sans-serif}
+header{padding:calc(26px + env(safe-area-inset-top)) 20px 18px;text-align:center;background:radial-gradient(ellipse at 50% 0%,rgba(232,204,127,.16),transparent 70%)}
+header .he{font-family:EmouHe,serif;color:var(--or);font-size:26px;margin:0}
+h1{font-family:EmouFr,serif;font-weight:700;color:var(--or);font-size:clamp(24px,6vw,36px);letter-spacing:.04em;margin:6px 0 4px}
+header p{margin:0;color:var(--mut);font-size:14px;line-height:1.5}
+main{max-width:1100px;margin:0 auto;padding:0 14px 40px;display:grid;gap:16px}
+@media(min-width:900px){main{grid-template-columns:1.25fr 1fr;align-items:start}#carte{position:sticky;top:14px}}
+#carte{height:min(62vh,620px);border-radius:18px;border:1px solid var(--bord);overflow:hidden;background:#0b1320}
+.tuiles-nuit{filter:invert(1) hue-rotate(195deg) saturate(.55) brightness(.88) contrast(.92)}
+.resume{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.resume span{border:1px solid var(--bord);border-radius:999px;padding:7px 12px;font-size:13px;color:var(--texte);background:rgba(232,204,127,.06)}
+.resume b{color:var(--or);font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mut);line-height:1.55;margin:0 0 14px}
+ol{list-style:none;margin:0;padding:0;background:var(--carte);border:1px solid var(--bord);border-radius:18px}
+li{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:12px 14px;border-top:1px solid rgba(255,255,255,.06)}
+li:first-child{border-top:0}
+li .h{font-variant-numeric:tabular-nums;color:var(--or);font-weight:600;font-size:15px}
+li .n{font-family:EmouFr,serif;font-size:15px}
+li .q{font-size:12px;color:var(--mut);margin-top:2px}
+li .r{font-size:11.5px;color:#8d9aab;margin-top:5px;line-height:1.45}
+li.ret .n{color:var(--mut)}
+li.bout{background:rgba(232,204,127,.07)}
+.num{width:26px;height:26px;border-radius:50%;background:linear-gradient(180deg,#fbe7a6,#c99f45);color:#1a1405;font:700 12px Inter,sans-serif;display:flex;align-items:center;justify-content:center;border:2px solid #0a1420;box-shadow:0 0 0 2px rgba(232,204,127,.35)}
+.num.ret{background:#1a2738;color:var(--mut);box-shadow:none}
+.maison{width:28px;height:28px;border-radius:8px;background:#0a1420;border:2px solid var(--or);color:var(--or);display:flex;align-items:center;justify-content:center;font-size:14px}
+.direct{background:var(--carte);border:1px solid var(--bord);border-radius:18px;padding:14px;margin:0 0 14px}
+.direct h2{font-family:EmouFr,serif;color:var(--or);font-size:17px;margin:0 0 6px}
+.direct p{margin:0 0 10px;font-size:13px;color:var(--mut);line-height:1.5}
+.direct p b{color:var(--texte)}
+.bts{display:flex;flex-wrap:wrap;gap:8px}
+.bt{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--bord);background:rgba(232,204,127,.06);color:var(--texte);font:600 13.5px Inter,sans-serif;cursor:pointer}
+.bt.or{background:linear-gradient(180deg,#fbe7a6,#c99f45);color:#1a1405;border-color:transparent}
+.bt.discret{color:var(--mut)}
+.mk{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:#0a1420;border:2px solid var(--or);box-shadow:0 0 0 6px rgba(232,204,127,.22)}
+.mk.cortege{border-color:#6fd89b;box-shadow:0 0 0 6px rgba(111,216,155,.25)}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16243a;border:1px solid var(--bord);color:var(--texte);padding:11px 16px;border-radius:14px;font-size:13.5px;z-index:2000;max-width:92vw}
+.retour-t{display:inline-flex;align-items:center;min-height:40px;color:var(--mut);font-size:12.5px;text-decoration:none;margin-bottom:6px}
+.gps-bts{display:grid;gap:8px}
+.gps-bts.deux{grid-template-columns:1fr 1fr}
+.gps-bts .bt b{display:block;font-size:15px}
+.gps-bts .bt small{display:block;font-weight:500;font-size:11.5px;opacity:.85;margin-top:2px}
+.gps-bts.deux .bt{flex-direction:column;min-height:64px}
+.gps-bts .bt{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;line-height:1.3;padding:8px 14px}
+.waze{display:inline-block;margin-top:6px;font-size:12px;color:var(--or);text-decoration:none;border:1px solid var(--bord);border-radius:999px;padding:5px 10px;min-height:30px}
+</style>
+</head>
+<body>
+<header>
+  <a class="retour-t" href="/tournee-de-hanouka/">← Tournée des allumages</a>
+  <p class="he" lang="he" dir="rtl">חנוכה</p>
+  <h1>Parade de Hanouka</h1>
+  <p id="sous">Nord-est → nord → nord-ouest de Paris, par les rues</p>
+</header>
+<main>
+  <div id="carte" role="region" aria-label="Carte de la parade"></div>
+  <section>
+    <div class="direct" id="direct"></div>
+    <div class="direct" id="gps"></div>
+    <div class="resume" id="resume"></div>
+    <p class="note" id="note"></p>
+    <ol id="etapes"></ol>
+  </section>
+</main>
+<script src="/tournee-de-hanouka/vendor/leaflet.js"></script>
+<script>
+(function () {
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var h = function (s) { return esc(s).replace(':', 'h'); };
+  function decoder(s) { var i = 0, lat = 0, lon = 0, out = []; while (i < s.length) { var b, sh = 0, r = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); lat += r & 1 ? ~(r >> 1) : r >> 1; sh = 0; r = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); lon += r & 1 ? ~(r >> 1) : r >> 1; out.push([lat / 1e5, lon / 1e5]); } return out; }
+  var $ = function (q) { return document.querySelector(q); }, CLE = 'tournee-hanouka-2026-v3';
+  var soir = '2026-12-05';   // la parade : samedi 5 décembre, 2e soir, après la sortie de Chabbat
+  var carte = L.map('carte', { zoomControl: true, attributionControl: true }).setView([48.885, 2.345], 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'tuiles-nuit', attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs d\'OpenStreetMap</a>' }).addTo(carte);
+  var calque = L.layerGroup().addTo(carte), direct = L.layerGroup().addTo(carte), BORNES = null, PARC = null, PASSE = {}, ICI = null, guide = null;
+  // --- GPS : tout le parcours d'un coup. Waze n'accepte qu'UNE destination par lien (pas d'étapes) : on donne le parcours complet à
+  // Google Maps (9 étapes au plus par lien, dans l'appli), et pour Waze un seul bouton « prochaine étape » qui avance tout seul.
+  var GM_MAX = 9, cleP = function () { return CLE + '-parade-passe-' + soir; };
+  try { PASSE = JSON.parse(localStorage.getItem(cleP()) || '{}') || {}; } catch (e) { PASSE = {}; }
+  var arrets = function () { return PARC ? PARC.etapes.filter(function (e) { return e.type !== 'depart'; }) : []; };
+  var ll = function (e) { return e.lat + ',' + e.lon; };
+  function liensGoogle() {   // morceaux successifs : le premier part de là où l'on est, chacun finit là où le suivant reprend
+    var A = arrets().filter(function (e) { return !PASSE[e.id]; }), res = [];
+    while (A.length) { var m = A.slice(0, GM_MAX + 1), dest = m[m.length - 1], via = m.slice(0, -1);
+      res.push({ de: res.length ? res[res.length - 1].vers : null, vers: dest, n: m.length, url: 'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=' + ll(dest) + (via.length ? '&waypoints=' + encodeURIComponent(via.map(ll).join('|')) : '') });
+      A = A.slice(GM_MAX + 1); }
+    return res;
+  }
+  var dist = function (a, b) { return Math.hypot((a.lat - b.lat) * 111200, (a.lon - b.lon) * 73300); };
+  function marquer(pos) {   // une étape est « passée » quand le téléphone passe à moins de 250 m (et toutes celles d'avant aussi)
+    ICI = pos; var A = arrets(), k = -1;
+    A.forEach(function (e, i) { if (dist(e, pos) < 250 && (e.type !== 'fin' || i === 0 || PASSE[A[i - 1].id])) k = i; });   // l'arrivée (= le départ) ne compte qu'à la toute fin
+    if (k < 0) return;
+    for (var i = 0; i <= k; i++) PASSE[A[i].id] = 1;
+    try { localStorage.setItem(cleP(), JSON.stringify(PASSE)); } catch (e) {}
+  }
+  function prochaine() { var A = arrets(); for (var i = 0; i < A.length; i++) if (!PASSE[A[i].id]) return A[i]; return null; }
+  function gpsHtml() {
+    if (!PARC) return;
+    var nx = prochaine(), G = liensGoogle(), fait = arrets().length - arrets().filter(function (e) { return !PASSE[e.id]; }).length;
+    var h = '<h2>GPS</h2>';
+    if (!nx) h += '<p>✓ Parcours terminé.</p><div class="gps-bts">';
+    else h += '<p>Choisissez votre GPS. Le bouton passe tout seul à la suite quand vous avancez' + (fait ? ' · <b>' + fait + ' étape' + (fait > 1 ? 's' : '') + ' passée' + (fait > 1 ? 's' : '') + '</b>' : '') + '.</p><div class="gps-bts deux">'
+      + '<a class="bt or" id="gm-suiv" href="' + G[0].url + '" target="_blank" rel="noopener"><b>Google Maps</b><small>' + G[0].n + ' étapes d\'un coup, jusqu\'à ' + esc(G[0].vers.nom) + '</small></a>'
+      + '<a class="bt or" id="waze-suiv" href="https://waze.com/ul?ll=' + ll(nx) + '&navigate=yes" target="_blank" rel="noopener"><b>Waze</b><small>prochaine étape : ' + esc(nx.nom) + '</small></a>';
+    h += '</div>' + (fait ? '<div class="gps-bts" style="margin-top:8px"><button type="button" class="bt discret" id="gps-zero">Recommencer depuis le début</button></div>' : '');
+    $('#gps').innerHTML = h;
+  }
+  function suivreGuide() {   // la position du téléphone fait avancer la prochaine étape (sans rien partager avec les autres)
+    if (guide != null || !navigator.geolocation) return;
+    guide = navigator.geolocation.watchPosition(function (p) { marquer({ lat: p.coords.latitude, lon: p.coords.longitude }); gpsHtml(); }, function () {}, { enableHighAccuracy: true, maximumAge: 15000 });
+  }
+  var SV = {}, suivre = null, moi = null, montre = null, envoiT = 0, minuterie = null;
+  var toast = function (t) { var d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3200); };
+  var cleDe = function (v) { try { return localStorage.getItem(CLE + '-' + (v === 'cortege' ? 'cortege' : 'chauffeur') + '-' + soir); } catch (e) { return null; } };
+  var garderCle = function (v, c) { try { localStorage.setItem(CLE + '-' + (v === 'cortege' ? 'cortege' : 'chauffeur') + '-' + soir, c); } catch (e) {} };
+  var depuis = function (iso) { var m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 1 ? 'à l\'instant' : 'il y a ' + m + ' min'; };
+  var post = function (u, b) { return fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); }); };
+
+  // --- en direct : la parade suit le cortège principal ; on voit aussi la voiture d'Émounatéha
+  function directHtml() {
+    var c = SV.cortege && SV.cortege.position, v = SV.position;
+    var h = '<h2>En direct</h2><p>Pendant la parade, on suit le cortège principal. '
+      + (c ? 'Cortège : <b>position ' + depuis(c.t) + '</b>. ' : 'Le cortège ne partage pas encore sa position. ')
+      + (v ? 'Voiture d\'Émounatéha : <b>position ' + depuis(v.t) + '</b>.' : '') + '</p><div class="bts">'
+      + '<button type="button" class="bt' + (suivre === 'cortege' ? ' or' : '') + '" data-suivre="cortege">🏍 Suivre le cortège</button>'
+      + '<button type="button" class="bt' + (suivre === 'voiture' ? ' or' : '') + '" data-suivre="voiture">🚗 Suivre la voiture</button>';
+    if (moi) h += '<button type="button" class="bt discret" id="arreter">■ Arrêter de partager ma position</button>';
+    else h += '<button type="button" class="bt discret" data-partager="cortege">Je suis en tête du cortège</button><button type="button" class="bt discret" data-partager="voiture">Je conduis la voiture</button>';
+    $('#direct').innerHTML = h + '</div>' + (moi ? '<p style="margin:10px 0 0">✓ Votre position est partagée (' + (moi === 'cortege' ? 'tête du cortège' : 'voiture d\'Émounatéha') + '). Gardez cette page ouverte.</p>' : '');
+  }
+  function dessinerDirect() {
+    direct.clearLayers();
+    var c = SV.cortege && SV.cortege.position, v = SV.position;
+    if (c) L.marker([c.lat, c.lon], { icon: L.divIcon({ className: '', html: '<div class="mk cortege">🏍</div>', iconSize: [40, 40], iconAnchor: [20, 20] }), zIndexOffset: 1000 }).bindTooltip('Cortège principal').addTo(direct);
+    if (v) L.marker([v.lat, v.lon], { icon: L.divIcon({ className: '', html: '<div class="mk">🚗</div>', iconSize: [40, 40], iconAnchor: [20, 20] }), zIndexOffset: 1100 }).bindTooltip('Voiture d\'Émounatéha').addTo(direct);
+    var pos = suivre === 'cortege' ? c : suivre === 'voiture' ? v : null;
+    if (pos) carte.setView([pos.lat, pos.lon], Math.max(carte.getZoom(), 15));
+  }
+  function lireSuivi() {
+    fetch('/api/allumages/suivi?soir=' + soir, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { SV = j || {}; directHtml(); dessinerDirect(); }).catch(function () {});
+  }
+  function envoyer(pos) {
+    marquer({ lat: pos.coords.latitude, lon: pos.coords.longitude }); gpsHtml();
+    if (!moi || Date.now() - envoiT < 15000) return; envoiT = Date.now();
+    post('/api/allumages/position', { soir: soir, vehicule: moi, cle: cleDe(moi), lat: pos.coords.latitude, lon: pos.coords.longitude }).then(lireSuivi).catch(function (e) { toast(e.message); });
+  }
+  function partager(v) {
+    if (!navigator.geolocation) { toast('Ce téléphone ne donne pas sa position'); return; }
+    (cleDe(v) ? Promise.resolve({ cle: cleDe(v) }) : post('/api/allumages/chauffeur', { soir: soir, vehicule: v })).then(function (j) {
+      garderCle(v, j.cle); moi = v; envoiT = 0;
+      montre = navigator.geolocation.watchPosition(envoyer, function () { toast('Autorisez la position pour la partager'); }, { enableHighAccuracy: true, maximumAge: 10000 });
+      directHtml(); toast(v === 'cortege' ? 'Tout le monde voit maintenant le cortège' : 'Tout le monde voit maintenant la voiture');
+    }).catch(function (e) { toast(e.message); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-suivre]'); if (b) { suivre = suivre === b.dataset.suivre ? null : b.dataset.suivre; var pos = suivre === 'cortege' ? SV.cortege && SV.cortege.position : suivre === 'voiture' ? SV.position : null; if (suivre && !pos) toast(suivre === 'cortege' ? 'Le cortège ne partage pas encore sa position' : 'La voiture ne partage pas encore sa position'); if (!suivre && BORNES) carte.fitBounds(BORNES, { padding: [18, 18] }); directHtml(); dessinerDirect(); return; }
+    b = e.target.closest('[data-partager]'); if (b) { partager(b.dataset.partager); return; }
+    if (e.target.closest('#gps a')) { suivreGuide(); }
+    if (e.target.closest('#gps-zero')) { PASSE = {}; try { localStorage.removeItem(cleP()); } catch (x) {} gpsHtml(); return; }
+    if (e.target.closest('#arreter')) { if (montre != null) navigator.geolocation.clearWatch(montre); montre = null; moi = null; directHtml(); }
+  });
+
+  // --- le parcours prévu (par les rues), pour le soir choisi
+  function charger() {
+    calque.clearLayers(); SV = {}; directHtml(); dessinerDirect();
+    fetch('/tournee-de-hanouka/donnees/parade-' + soir + '.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (P) {
+      document.title = P.titre + ' — Émounatéha';
+      $('#sous').innerHTML = 'Samedi 5 décembre · 2ᵉ bougie · après la sortie de Chabbat (' + h(P.sortieChabbat) + ')' + '<br>Nord-est → nord → nord-ouest de Paris, par les rues';
+      $('#note').textContent = 'La parade part 30 min après la sortie de Chabbat. '
+        + 'On suit le cortège principal ; ce parcours sert de repère si on est seuls. La voiture ne s\'arrête pas : elle ralentit quelques minutes à chaque place. Le trajet évite le périphérique, les autoroutes et les boulevards des Maréchaux ; les heures tiennent compte du trafic prévu.';
+      var duree = (function () { var a = P.priseEnCharge.split(':'), b = P.retour.split(':'), m = (+b[0] * 60 + +b[1]) - (+a[0] * 60 + +a[1]); return Math.floor(m / 60) + ' h ' + ('0' + m % 60).slice(-2); })();
+      var places = P.etapes.filter(function (e) { return e.type === 'passage'; }).length;
+      var rues = {}; P.troncons.forEach(function (t) { t.rues.forEach(function (r) { rues[r] = 1; }); });
+      $('#resume').innerHTML = '<span>Départ <b>' + h(P.priseEnCharge) + '</b></span><span>Retour <b>' + h(P.retour) + '</b></span><span><b>' + duree + '</b> de parade</span><span><b>' + places + '</b> places</span><span><b>' + Object.keys(rues).length + '</b> rues</span><span><b>' + String(P.km).replace('.', ',') + '</b> km</span>';
+      var ID = {}; P.etapes.forEach(function (e) { ID[e.id] = e; });
+      var tout = [];
+      P.troncons.forEach(function (t) {
+        var g = decoder(t.trace), ret = ID[t.vers].type === 'retour' || ID[t.vers].type === 'fin';
+        tout = tout.concat(g);
+        L.polyline(g, { color: '#0a1420', weight: 9, opacity: .7 }).addTo(calque);
+        L.polyline(g, { color: ret ? '#8fa3bd' : '#e8cc7f', weight: 4.5, opacity: .95, dashArray: ret ? '7 9' : null }).addTo(calque);
+      });
+      var n = 0, liste = '';
+      P.etapes.forEach(function (e) {
+        var tr = P.troncons.filter(function (t) { return t.vers === e.id; })[0];
+        var rr = tr ? tr.rues.filter(function (r) { return r !== e.nom; }) : [];
+        if (e.type === 'passage' || e.type === 'retour') {
+          if (e.type === 'passage') n++;
+          L.marker([e.lat, e.lon], { icon: L.divIcon({ className: '', html: '<div class="num' + (e.type === 'retour' ? ' ret' : '') + '">' + (e.type === 'passage' ? n : '↩') + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] }) }).bindTooltip(h(e.heure) + ' · ' + esc(e.nom)).addTo(calque);
+        } else if (e.type === 'depart') {
+          L.marker([e.lat, e.lon], { icon: L.divIcon({ className: '', html: '<div class="maison">⌂</div>', iconSize: [28, 28], iconAnchor: [14, 14] }) }).bindTooltip('Départ et retour : ' + esc(e.nom)).addTo(calque);
+        }
+        liste += '<li class="' + (e.type === 'retour' ? 'ret' : e.type === 'passage' ? '' : 'bout') + '"><span class="h">' + h(e.heure) + '</span><div>'
+          + '<div class="n">' + (e.type === 'passage' ? n + '. ' : e.type === 'depart' ? 'Départ · ' : e.type === 'fin' ? 'Retour · ' : '↩ ') + esc(e.nom) + '</div>'
+          + '<div class="q">' + esc(e.quartier) + (e.type === 'passage' ? ' · ralentir ' + P.minutesParPlace + ' min' : '') + '</div>'
+          + (rr.length ? '<div class="r">par ' + rr.map(esc).join(', ') + '</div>' : '')
+          + '</div></li>';
+      });
+      $('#etapes').innerHTML = liste;
+      PARC = P; gpsHtml();
+      BORNES = L.latLngBounds(tout); if (!suivre) carte.fitBounds(BORNES, { padding: [18, 18] });
+      lireSuivi();
+    }).catch(function () { $('#etapes').innerHTML = '<li><span></span><div>Impossible de charger la parade. Rechargez la page.</div></li>'; });
+  }
+  charger();
+  if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function (r) { if (r.state === 'granted') suivreGuide(); }).catch(function () {});
+  minuterie = setInterval(lireSuivi, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) lireSuivi(); });
+})();
+</script>
+</body>
+</html>

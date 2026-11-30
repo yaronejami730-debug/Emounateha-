@@ -4,10 +4,26 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 180,
-      "includeFiles": "{supabase/migrations/**,crm-app/**,contenu/**,news.js}"
+      "includeFiles": "{supabase/migrations/**,crm-app/**,contenu/**,news.js,hanouka-allumages.js}"
     }
   },
   "rewrites": [
+    {
+      "source": "/tournee-de-hanouka/chauffeur/:cle",
+      "destination": "/tournee-de-hanouka/index.html"
+    },
+    {
+      "source": "/tournee-de-hanouka/cortege/:cle",
+      "destination": "/tournee-de-hanouka/index.html"
+    },
+    {
+      "source": "/tournee-de-hanouka/suivre",
+      "destination": "/tournee-de-hanouka/index.html"
+    },
+    {
+      "source": "/tournee-de-hanouka/suivre/",
+      "destination": "/tournee-de-hanouka/index.html"
+    },
     {
       "source": "/hebcal/:chemin*",
       "destination": "https://www.hebcal.com/:chemin*"
@@ -73,6 +89,24 @@
     "fra1"
   ],
   "headers": [
+    {
+      "source": "/tournee-de-hanouka",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/tournee-de-hanouka/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
     {
       "source": "/(.*)\\.(png|jpg|jpeg|svg|webp|ico)",
       "headers": [
