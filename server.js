@@ -689,7 +689,7 @@ async function encaisserCommission() {
 // Factures Abby de la commission (YJ SOLUTION → Émounatéha) : une fois par jour à partir de 10 h (Paris). Le serveur des dons ne fait qu'une facture
 // par semaine (et la régularisation du 13 au 29/11/2026), jamais deux ; en mode « brouillon », rien n'est envoyé à l'association.
 async function factureAbby() {
-  const s = db.settings, auj = parisDay(Date.now());
+  const s = db.settings, auj = parisDay(Date.now()) + ' r2'   /* changer ce repère (r3, r4…) relance un passage tout de suite après la mise en ligne */;
   if (parisHour() < 10 || s.factureAbby === auj || s.factureAbby === auj + ' ' + parisHour()) return null;
   s.factureAbby = auj + ' ' + parisHour(); save();
   try {

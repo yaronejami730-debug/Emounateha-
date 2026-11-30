@@ -60,8 +60,11 @@ function references(paires) {
 }
 
 const PIED = 'Document établi automatiquement à partir des mouvements enregistrés par Stripe. Montants en euros, sans estimation.';
+// Mail : DOCUMENT HTML COMPLET (doctype, encodage UTF-8, largeur d'écran), comme les mails des donateurs. Avant le 30/11/2026, un simple fragment
+// <div> : selon la messagerie, accents cassés (« Ã© ») ou mise en page abîmée.
 function enMail(corps, pied) {
-  return `<div style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;max-width:640px;margin:0 auto;padding:22px 20px;background:#fff">${corps}${pied ? `<p style="margin:20px 0 0;padding-top:12px;border-top:1px solid ${TRAIT};font-size:12px;color:${GRIS};line-height:1.5">${esc(pied)}</p>` : ''}</div>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>Émounatéha</title></head>` +
+    `<body style="margin:0;padding:0;background:#f4f7f7"><div style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;max-width:640px;margin:0 auto;padding:22px 20px;background:#fff">${corps}${pied ? `<p style="margin:20px 0 0;padding-top:12px;border-top:1px solid ${TRAIT};font-size:12px;color:${GRIS};line-height:1.5">${esc(pied)}</p>` : ''}</div></body></html>`;
 }
 function enPdf(corps) {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>@page{size:A4;margin:15mm 15mm 16mm}html,body{background:#fff}body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0}tr{page-break-inside:avoid}thead{display:table-header-group}</style></head><body>
