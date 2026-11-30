@@ -1538,8 +1538,8 @@ function campagneInit(b) {
   };
   dessine(b);
   let largeur = innerWidth; addEventListener('resize', () => { if (innerWidth !== largeur && vu != null) { largeur = innerWidth; dessine({ ...BESOIN, participants: vu }); } });   // la hauteur des chiffres change avec la largeur de l'écran
-  const lire = () => fetch('/api/besoin/' + b.slug).then(r => r.ok ? r.json() : null).then(j => { if (j && j.campagne && j.participants !== vu) { BESOIN = j; dessine(j); } }).catch(() => {});
-  if (ap) dessine({ ...b, participants: +ap[1] }); else { lire(); setInterval(() => { if (!document.hidden) lire(); }, 45000); }   // le compteur se met à jour tout seul
+  const lire = () => fetch('/api/besoin/' + b.slug, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && j.campagne && j.participants !== vu) { BESOIN = j; dessine(j); } }).catch(() => {});
+  if (ap) dessine({ ...b, participants: +ap[1] }); else { lire(); setInterval(() => { if (!document.hidden) lire(); }, 45000); document.addEventListener('visibilitychange', () => { if (!document.hidden) lire(); }); addEventListener('pageshow', e => { if (e.persisted) lire(); }); }   // le compteur se met à jour tout seul, et dès qu'on revient sur la page
   // la barre du bas n'apparaît que lorsque le bouton du panneau est sorti de l'écran
   const bouton = page.querySelector('.cp-pan .cp-go'); if ('IntersectionObserver' in window) new IntersectionObserver(e => bar.classList.toggle('on', !e[0].isIntersecting)).observe(bouton); else bar.classList.add('on');
   // montant fixe : aucun choix, le bouton fait avancer comme « Continuer »
@@ -1581,7 +1581,10 @@ function besoinInit() {
       ((b.donateurs || []).length ? '<div class="bs-dons"><span class="bs-k">Ils ont participé</span><ul>' + b.donateurs.map(d => '<li' + (d.nom === 'Anonyme' ? ' class="an"' : '') + '><span>' + esc(d.nom) + '</span><b>' + e2(d.montant) + '</b></li>').join('') + '</ul></div>' : '') +
       '<p class="bs-frais">Frais de collecte : voir les <a href="https://www.emounateha.fr/cgv/#annexe-frais" target="_blank" rel="noopener" style="color:inherit">conditions générales</a>.</p>'; };
   dessine(b);
-  if (b.collecte == null) fetch('/api/besoin/' + b.slug).then(r => r.ok ? r.json() : null).then(j => { if (j) { BESOIN = j; dessine(j); } }).catch(() => {});   // total des dons reçus par ce lien
+  // total des dons reçus par ce lien : lu à l'ouverture, puis relu toutes les 60 s et dès qu'on revient sur la page (téléphone rouvert, onglet retrouvé) : jamais d'anciens chiffres (30 nov 2026)
+  const relire = () => fetch('/api/besoin/' + b.slug, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && !j.campagne) { BESOIN = j; dessine(j); } }).catch(() => {});
+  relire(); setInterval(() => { if (!document.hidden) relire(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) relire(); }); addEventListener('pageshow', e => { if (e.persisted) relire(); });
   $('fs').after(box); $('h1').textContent = 'Votre don pour cette cagnotte';
   // le don va à ce besoin : pas de choix d'action, pas de don mensuel
   const i = [...document.querySelectorAll('input[name=affr]')].findIndex(r => /besoin est le plus grand/i.test(r.value)); if (i >= 0) pickAff(i);

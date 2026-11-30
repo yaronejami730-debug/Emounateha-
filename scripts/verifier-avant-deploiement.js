@@ -38,6 +38,8 @@ const lancer = (args, cwd, delai) => new Promise(res => {
 libererPorts();
 const sale = git(['status', '--porcelain']);
 if (sale) problemes.push('arbre git non propre (fichiers modifiés ou non suivis) : committer d\'abord, on déploie exactement ce qui est testé :\n' + sale.split('\n').slice(0, 12).map(l => '     ' + l).join('\n'));
+{ const qui = (spawnSync('vercel', ['whoami'], { cwd: RACINE, encoding: 'utf8', timeout: 30000 }).stdout || '').trim().split('\n').pop();   // le bon compte Vercel (30 nov 2026 : la CLI était sur un autre compte de Yarone)
+  if (qui !== 'emounateha770-1135') problemes.push('compte Vercel « ' + (qui || 'inconnu') + ' » au lieu de « emounateha770-1135 » : se reconnecter avec « vercel login » avant tout déploiement'); }
 if (!fs.existsSync(path.join(RACINE, 'local-stripe-test', '.env'))) problemes.push('local-stripe-test/.env absent : impossible de lancer les tests Stripe TEST');
 let total = 0, echecs = 0;
 

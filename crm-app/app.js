@@ -263,7 +263,7 @@ const views = {
     const eur = c => ((c || 0) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' €';
     const tot = list.reduce((t, x) => t + (x.total || 0), 0), nd = list.reduce((t, x) => t + (x.dons || 0), 0), ouverts = list.filter(x => x.actif).length;
     const lien = x => 'https://don.emounateha.fr/besoin/' + x.slug;
-    return `<div class="head"><div><h1>Besoins</h1><p class="sub">Mini-cagnottes : un besoin précis, une personne, un lien. Chaque don fait par ce lien est compté ici et marqué dans Stripe.</p></div>
+    return `<div class="head"><div><h1>Besoins</h1><p class="sub">Mini-cagnottes : un besoin précis, une personne, un lien. Chaque don fait par ce lien est compté ici et marqué dans Stripe.${B.lu ? ` <span style="white-space:nowrap">· Chiffres à jour à ${new Date(B.lu).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (relus tout seuls toutes les 30 s)</span>` : ''}</p></div>
       <div class="row"><button class="btn pri" onclick="besoinModal()">+ Nouveau besoin</button></div></div>
     <div class="cf-seg" id="bsVue" style="margin-bottom:16px">${[['liens', 'Besoins et liens'], ['repartition', 'Répartition']].map(([k, l]) => `<button type="button" class="${(window.BS_VUE || 'liens') === k ? 'on' : ''}" onclick="window.BS_VUE='${k}';render(true)">${l}</button>`).join('')}</div>
     ${B.erreur ? `<div class="card" style="border-color:#f3c9c9;color:#9b1c1c;margin-bottom:16px">${esc(B.erreur)}</div>` : ''}
@@ -739,7 +739,11 @@ async function liveTick() {
   if (/^(templates|settings|sms|trafic)/.test(route) || /^campaigns\//.test(route)) return;
   liveBusy = true;
   try {
-    if (route === 'cerfa') {
+    if (route === 'besoins') {   // cagnottes : chiffres relus toutes les 30 s (avant : jamais, d'où des chiffres de la veille si l'onglet restait ouvert)
+      if (Date.now() - (liveTick.besoinsAt || 0) < 30000) return; liveTick.besoinsAt = Date.now();
+      const b = await api('GET', '/besoins'); const sig = JSON.stringify((b.list || []).map(x => [x.slug, x.dons, x.total, x.actif, x.compte && x.compte.reste, (x.versements || []).length]));
+      if (sig !== liveSig) { liveSig = sig; S.besoins = b; if (!userBusy()) await render(true); } else { S.besoins = b; const t = document.querySelector('#main .head .sub span'); if (t && b.lu) t.textContent = '· Chiffres à jour à ' + new Date(b.lu).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' (relus tout seuls toutes les 30 s)'; }
+    } else if (route === 'cerfa') {
       const l = await api('GET', '/cerfa'); const sig = JSON.stringify((l.recus || []).map(r => [r.numero, r.montant, r.ref, r.mail && [r.mail.sent, r.mail.at], r.brevo && [r.brevo.delivered, r.brevo.opened, r.brevo.problem]])); CF.brevoOk = l.brevoOk;
       if (sig !== liveSig) { liveSig = sig; CF.recus = l.recus || []; if (l.modes) CF.modes = l.modes; if (!userBusy()) { cerfaList(); const bt = $('#cfTests'); if (bt) bt.style.display = CF.recus.some(r => /^TEST-/i.test(r.numero || '')) ? '' : 'none'; } }
     } else {
@@ -749,6 +753,8 @@ async function liveTick() {
   } catch (e) {} finally { liveBusy = false; }
 }
 setInterval(liveTick, 8000);
+// retour sur l'onglet (ordinateur réveillé, téléphone rouvert) : on relit tout de suite, sans attendre
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { liveTick.besoinsAt = 0; liveSig = ''; liveTick(); } });
 window.addEventListener('hashchange', () => { liveSig = ''; });
 
 // fiche statistiques d'une campagne

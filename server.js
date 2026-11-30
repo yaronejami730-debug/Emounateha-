@@ -1912,14 +1912,17 @@ async function api(req, res, url) {
       objectif: (() => { const n = Math.round(Number(String(b.objectif == null ? '' : b.objectif).replace(',', '.')) * 100); return Number.isFinite(n) && n >= 100 && n <= 100000000 ? n : null; })() });
     if (m === 'GET') {
       const r = await pool.query('select id, slug, titre, beneficiaire, nom_public, description, objectif, actif, accueil, created_at, versements from public.besoins order by actif desc, created_at desc');
-      let recus = [], erreur = '';
-      try { const x = await fetch(DON_URL + '/api/admin/recus', { headers: cerfaSig('GET', '/api/admin/recus'), signal: AbortSignal.timeout(15000) }); const j = await x.json(); if (!x.ok) throw new Error(j.error || x.status); recus = j.recus || []; } catch (e) { erreur = 'Dons indisponibles : ' + e.message; }
+      let recus = [], erreur = '', stripe = {}, erreurFrais = '';
+      // reçus (serveur de dons) et frais réels (Stripe) lus EN MÊME TEMPS (30 nov 2026 : avant, l'un après l'autre, d'où une page « Besoins » très lente)
+      const slugsTous = r.rows.map(a => a.slug).filter(Boolean).slice(0, 200);
+      await Promise.all([
+        (async () => { try { const x = await fetch(DON_URL + '/api/admin/recus', { headers: cerfaSig('GET', '/api/admin/recus'), signal: AbortSignal.timeout(15000) }); const j = await x.json(); if (!x.ok) throw new Error(j.error || x.status); recus = j.recus || []; } catch (e) { erreur = 'Dons indisponibles : ' + e.message; } })(),
+        // somme à reverser : net réellement encaissé d'après Stripe (frais réels), moins les versements déjà faits au bénéficiaire
+        (async () => { if (!slugsTous.length) return; try { const x = await fetch(DON_URL + '/api/admin/cagnottes?slugs=' + slugsTous.join(','), { headers: cerfaSig('GET', '/api/admin/cagnottes'), signal: AbortSignal.timeout(25000) }); const j = await x.json(); if (!x.ok) throw new Error(j.error || x.status); stripe = j.par || {}; } catch (e) { erreurFrais = 'Frais bancaires indisponibles : ' + e.message; } })(),
+      ]);
       const par = {}; for (const x of recus) if (x.besoin) { const p = par[x.besoin] = par[x.besoin] || { dons: 0, total: 0, dernier: null, liste: [] }; p.dons++; p.total += x.montant || 0; if (!p.dernier || x.dateDon > p.dernier) p.dernier = x.dateDon; p.liste.push({ nom: x.nom, montant: x.montant, dateDon: x.dateDon, numero: x.numero }); }
-      // somme à reverser : net réellement encaissé d'après Stripe (frais réels), moins les versements déjà faits au bénéficiaire
-      let stripe = {}, erreurFrais = '';
-      const slugs = r.rows.filter(a => par[a.slug]).map(a => a.slug);
-      if (slugs.length) try { const x = await fetch(DON_URL + '/api/admin/cagnottes?slugs=' + slugs.join(','), { headers: cerfaSig('GET', '/api/admin/cagnottes'), signal: AbortSignal.timeout(25000) }); const j = await x.json(); if (!x.ok) throw new Error(j.error || x.status); stripe = j.par || {}; } catch (e) { erreurFrais = 'Frais bancaires indisponibles : ' + e.message; }
-      return send(res, 200, { list: r.rows.map(a => ({ ...a, ...(par[a.slug] || { dons: 0, total: 0, dernier: null, liste: [] }), ...besoinCompte((par[a.slug] || {}).total || 0, stripe[a.slug], a.versements) })), erreur, erreurFrais });
+      for (const s of Object.keys(stripe)) if (!par[s]) delete stripe[s];   // comme avant : pas de compte Stripe pour une cagnotte sans don
+      return send(res, 200, { list: r.rows.map(a => ({ ...a, ...(par[a.slug] || { dons: 0, total: 0, dernier: null, liste: [] }), ...besoinCompte((par[a.slug] || {}).total || 0, stripe[a.slug], a.versements) })), erreur, erreurFrais, lu: new Date().toISOString() });
     }
     if (m === 'POST' && parts[1] && parts[2] === 'accueil') {   // mettre la cagnotte en avant sur la page d'accueil du site, ou l'en retirer
       const u = await pool.query('update public.besoins set accueil = $1 where id = $2', [body.accueil === true, parts[1]]);

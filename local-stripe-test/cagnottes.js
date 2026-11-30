@@ -42,13 +42,9 @@ function monter(app, { stripe, adminOk }) {
     if (!stripe) return res.status(503).json({ error: 'Stripe non configuré' });
     try {
       const slugs = [...new Set(String(req.query.slugs || '').split(',').map(s => s.trim()).filter(s => SLUG.test(s)))].slice(0, 200), par = {};
-      for (const s of slugs) {
-        const c = cache.get(s);
-        if (c && Date.now() - c.at < 60000) { par[s] = c.v; continue; }
-        const v = resumer(await paiementsDe(stripe, s));
-        if (cache.size > 500) cache.clear();
-        cache.set(s, { at: Date.now(), v }); par[s] = v;
-      }
+      // les cagnottes sont lues EN MÊME TEMPS (6 à la fois) : avant, l'une après l'autre, d'où une page « Besoins » très lente (30 nov 2026)
+      const aLire = []; for (const s of slugs) { const c = cache.get(s); if (c && Date.now() - c.at < 60000) par[s] = c.v; else aLire.push(s); }
+      for (let i = 0; i < aLire.length; i += 6) await Promise.all(aLire.slice(i, i + 6).map(async s => { const v = resumer(await paiementsDe(stripe, s)); if (cache.size > 500) cache.clear(); cache.set(s, { at: Date.now(), v }); par[s] = v; }));
       res.setHeader('Cache-Control', 'no-store'); res.json({ par });
     } catch (e) { console.error('cagnottes', e.message); res.status(502).json({ error: 'Lecture Stripe impossible : ' + e.message }); }
   });
