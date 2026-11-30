@@ -214,7 +214,8 @@ async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Da
   // facture sur le compte du prestataire, payée tout de suite par la carte enregistrée
   const ids = lignes.map(l => l.id), cle = 'commission-' + require('crypto').createHash('sha256').update(CLIENT + '|' + ids.join(',') + '|' + Math.floor(maintenant / 3600000)).digest('hex').slice(0, 32), tx = String(TAUX).replace('.', ',');   // clé : deux passages simultanés tombent sur la même facture ; un nouvel essai une heure plus tard repart de zéro
   const periode = lignes.length === 1 ? 'virement arrivé le ' + jourFr(lignes[0].arrivee) : lignes.length + ' virements arrivés du ' + jourFr(lignes[0].arrivee) + ' au ' + jourFr(lignes[lignes.length - 1].arrivee);
-  let inv = await stripe2.invoices.create({ customer: CLIENT, collection_method: 'charge_automatically', auto_advance: false, pending_invoice_items_behavior: 'exclude', currency: 'eur', ...(pmSeule ? { default_payment_method: pmSeule } : {}), description: `Commission de ${libTaux(TAUX, lignes.some(l => l.netBesoin))} sur les dons nets reçus — ${periode}`, metadata: { commission: '1', lot: cle, ...(deduit ? { avoir: String(deduit) } : {}), ...metaVirements(ids) } }, { idempotencyKey: cle });
+  const cagnottesTot = lignes.reduce((t, l) => t + (l.comBesoin || 0), 0);   // part « cagnottes » de la commission : relue par la facture Abby de la semaine (abby.js)
+  let inv = await stripe2.invoices.create({ customer: CLIENT, collection_method: 'charge_automatically', auto_advance: false, pending_invoice_items_behavior: 'exclude', currency: 'eur', metadata: { dons: String(total - cagnottesTot), cagnottes: String(cagnottesTot), deduit: String(deduit) }, ...(pmSeule ? { default_payment_method: pmSeule } : {}), description: `Commission de ${libTaux(TAUX, lignes.some(l => l.netBesoin))} sur les dons nets reçus — ${periode}`, metadata: { commission: '1', lot: cle, ...(deduit ? { avoir: String(deduit) } : {}), ...metaVirements(ids) } }, { idempotencyKey: cle });
   try {
     const calc = (n, nb, cb) => nb ? `dons ${eur(n - nb)} × ${tx} % + cagnottes ${eur(cb)} (moitié de ce qui reste après 88 % à la personne et frais Stripe)` : `net des dons ${eur(n)} × ${tx} %`, nbTot = lignes.reduce((a, l) => a + (l.netBesoin || 0), 0), cbTot = lignes.reduce((a, l) => a + (l.comBesoin || 0), 0);
     const postes = lignes.length <= 12 ? lignes.map(l => ({ amount: l.commission, description: `Virement arrivé le ${jourFr(l.arrivee)} — ${calc(l.net, l.netBesoin, l.comBesoin)}`, k: l.id })) : [{ amount: total, description: `${periode} — ${calc(net, nbTot, cbTot)}`, k: 'tout' }];
@@ -406,6 +407,23 @@ function monter(app, { stripe, adminOk, mailer, load, save, pdfTampon, stripe2 =
       } catch (e) { r.mesVirements = { ok: false, error: e.message }; console.error('commission/virements', e.message); }
       res.setHeader('Cache-Control', 'no-store'); res.status(r.ok === false ? 409 : 200).json(r);
     } catch (e) { console.error('commission/encaisser', e.message); res.status(502).json({ error: e.message }); }
+  });
+
+  // Factures Abby (abby.js) : appelé chaque jour par le serveur du site. Une facture par période, jamais deux :
+  //  - régularisation des commissions déjà prélevées du 13/11/2026 (premier vrai prélèvement) au 29/11/2026 ;
+  //  - puis chaque semaine écoulée (lundi → dimanche), à partir de la semaine du 30/11/2026.
+  // ABBY_FACTURES = « brouillon » (défaut : préparée dans Abby, rien n'est envoyé) ou « envoi » (finalisée, marquée payée, envoyée par Abby).
+  app.post('/api/admin/abby/facturer', async (req, res) => {
+    if (!adminOk(req, res)) return;
+    try {
+      if (!stripe2) return res.json({ ok: true, fait: false, raison: 'STRIPE_COMMISSION_KEY absente : aucune facture Abby' });
+      const ABBY = require('./abby'), ASSO = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'asso.config.json'), 'utf8'));
+      const periodes = [{ du: '2026-11-13', au: '2026-11-29' }], p = semainePrecedente(semaine(parisJour(Date.now())));
+      if (p.du >= '2026-11-30') periodes.push(p);
+      const out = [];
+      for (const periode of periodes) out.push({ periode, ...(await ABBY.facturer({ stripe2, clientStripe: CLIENT, periode, emailAsso: process.env.ABBY_EMAIL_ASSO || ASSO.email }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
+      res.setHeader('Cache-Control', 'no-store'); res.json({ ok: out.every(x => x.ok !== false), mode: process.env.ABBY_FACTURES || 'brouillon', factures: out });
+    } catch (e) { console.error('abby/facturer', e.message); res.status(502).json({ error: e.message }); }
   });
 
   // Appelé chaque lundi par le serveur du site : envoie au prestataire le relevé de la semaine écoulée (lundi → dimanche). Une seule fois par semaine.

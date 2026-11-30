@@ -686,6 +686,20 @@ async function encaisserCommission() {
     return j;
   } catch (e) { console.error('commission', e.message); return null; }
 }
+// Factures Abby de la commission (YJ SOLUTION → Émounatéha) : une fois par jour à partir de 10 h (Paris). Le serveur des dons ne fait qu'une facture
+// par semaine (et la régularisation du 13 au 29/11/2026), jamais deux ; en mode « brouillon », rien n'est envoyé à l'association.
+async function factureAbby() {
+  const s = db.settings, auj = parisDay(Date.now());
+  if (parisHour() < 10 || s.factureAbby === auj || s.factureAbby === auj + ' ' + parisHour()) return null;
+  s.factureAbby = auj + ' ' + parisHour(); save();
+  try {
+    const r = await fetch(DON_URL + '/api/admin/abby/facturer', { method: 'POST', headers: { 'content-type': 'application/json', ...cerfaSig('POST', '/api/admin/abby/facturer') }, body: '{}', signal: AbortSignal.timeout(90000) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) { s.factureAbby = auj; save(); }
+    console.log('factures Abby', r.status, JSON.stringify({ mode: j.mode, factures: (j.factures || []).map(f => ({ periode: f.periode, fait: f.fait, etat: f.etat, numero: f.numero, raison: f.raison })) , error: j.error }).slice(0, 800));
+    return j;
+  } catch (e) { console.error('factures Abby', e.message); return null; }
+}
 // Virements de Stripe vers la banque : une fois par heure, le serveur des dons regarde s'il y en a un nouveau et prévient l'administrateur par e-mail.
 async function verifierVirements() {
   const s = db.settings, cle = parisDay(Date.now()) + ' ' + parisHour();
@@ -721,6 +735,7 @@ async function tick(force = false) {
     await releveCommission();
     await bilanCommission();
     await encaisserCommission();
+    await factureAbby();
     await verifierVirements();
     await verifierEchecs();
     const s = db.settings;
