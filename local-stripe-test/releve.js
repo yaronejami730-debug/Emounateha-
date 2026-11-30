@@ -116,14 +116,14 @@ function modele(p, mouvements, recus = {}, { taux = 7, commission = null } = {})
 }
 
 // ───────── PDF et e-mail ─────────
-const th = `padding:7px 5px;border-bottom:2px solid ${TEAL};font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:${GRIS};text-align:right`;
+const th = `padding:7px 4px;border-bottom:2px solid ${TEAL};font-size:10px;text-transform:uppercase;letter-spacing:.02em;line-height:1.25;color:${GRIS};text-align:right;vertical-align:bottom;white-space:normal;word-break:normal;overflow-wrap:normal;hyphens:none`;   // titres de colonnes : passent à la ligne entre les mots, jamais collés (« PRESTATAIREASSOCIATION », 30 nov 2026)
 const td = `padding:8px 5px;border-bottom:1px solid ${TRAIT};font-size:13px;text-align:right;white-space:nowrap`;
 const titre = (n, t, s) => G.partie(n, t).replace(/<\/td><\/tr><\/table>$/, s ? ` <span style="font-weight:normal;color:${GRIS}">${esc(s)}</span></td></tr></table>` : '</td></tr></table>');
 function tableauResume(groupes, libTotal, M, besoin) {
   // besoins : Brut, Frais Stripe, Prestataire, Association, À reverser (88 % du don) ; sinon : Brut, Frais Stripe, Frais 7 %, Net
   const cols = besoin ? [['Brut', 'brut', signe], ['Frais Stripe', 'frais', moins], [fraisB(M), 'com', moins], ['Association', 'asso', moins], [revB(M), 'reverser', signe]]
     : [['Brut', 'brut', signe], ['Frais Stripe', 'frais', moins], ['Frais ' + pc(M.taux), 'com', moins], ['Net', 'net', signe]];
-  const larg = besoin ? [32, 13, 13, 13, 13, 16] : [40, 14, 16, 13, 17], der = cols.length - 1;
+  const larg = besoin ? [25, 13, 13, 16, 15, 18] : [40, 14, 16, 13, 17], der = cols.length - 1;   // « PRESTATAIRE » et « ASSOCIATION » tiennent dans leur colonne
   const ent = `<colgroup>${larg.map(w => `<col style="width:${w}%">`).join('')}</colgroup><thead><tr><th style="${th};text-align:left">&nbsp;</th>${cols.map(c => `<th style="${th}">${esc(c[0])}</th>`).join('')}</tr></thead>`;
   const cell = (L, c, i) => `<td style="${td}${i === der ? ';font-weight:bold;color:' + TEAL : c[2] === moins ? ';color:#b45309' : ''}">${c[2](S(L, c[1]))}</td>`;
   const lig = g => { const autres = g.L.length - g.paiements; return `<tr><td style="${td};text-align:left;white-space:normal">${esc(g.type)} <span style="font-size:11.5px;color:${GRIS}">· ${g.paiements ? nbP(g.paiements) : ''}${autres ? (g.paiements ? ' + ' : '') + autres + ' mouvement' + (autres > 1 ? 's' : '') + ' (remboursement, litige…)' : ''}</span></td>${cols.map((c, i) => cell(g.L, c, i)).join('')}</tr>`; };
