@@ -53,10 +53,14 @@ function contenu(periode, liste) {
   const L = (designation, description, montant) => lignes.push({ designation, description, quantity: 1, quantityUnit: 'unit', unitPrice: montant, type: 'service_delivery', vatCode: 'FR_00HT' });
   if (dons) L('Prestation de services techniques de collecte de dons en ligne — commission sur les dons', 'Commission de 7 % HT sur le montant net des dons collectés en ligne ' + p + ' (dons encaissés, déduction faite des frais bancaires, remboursements et litiges), hors cagnottes « Besoins ».', dons);
   if (cagnottes) L('Prestation de services techniques de collecte de dons en ligne — commission sur les cagnottes « Besoins »', 'Commission sur les dons collectés par les cagnottes « Besoins » ' + p + ', selon les conditions générales (annexe « Frais de collecte des cagnottes »).', cagnottes);
-  if (deduit) L('Déduction — régularisation du trop-perçu sur cagnottes', 'Déduction du trop-perçu sur les commissions des cagnottes facturées avant le 26/11/2026 (régularisation).', -deduit);
-  const somme = lignes.reduce((t, l) => t + l.unitPrice, 0);
-  return { periode, lignes, dons, cagnottes, deduit, total, controle: somme === total, paiements: liste.map(x => ({ amount: x.montant, receivedAt: x.payeLe, method: 'credit_card' })), justificatifs: liste.map(x => x.numero || x.id) };
+  // déduction de régularisation : remise globale en euros (Abby refuse une ligne négative à la finalisation : « HasValidLineDiscountAmount », 30/11/2026)
+  const remise = deduit ? { mode: 'AMOUNT', amount: deduit } : null;
+  const somme = lignes.reduce((t, l) => t + l.unitPrice, 0) - deduit;
+  return { periode, lignes, remise, dons, cagnottes, deduit, total, controle: somme === total && deduit <= lignes.reduce((t, l) => t + l.unitPrice, 0), paiements: liste.map(x => ({ amount: x.montant, receivedAt: x.payeLe, method: 'credit_card' })), justificatifs: liste.map(x => x.numero || x.id) };
 }
+
+// pied de facture : réglée par carte (dates des prélèvements, justificatifs) et, s'il y a lieu, la remise de régularisation expliquée
+const piedDe = c => (c.deduit ? 'Remise de ' + eur(c.deduit) + ' : régularisation du trop-perçu sur les commissions des cagnottes facturées avant le 26/11/2026. ' : '') + 'Facture réglée par carte bancaire (prélèvements des ' + c.paiements.map(p => jourFr(p.receivedAt)).filter((x, i, t) => t.indexOf(x) === i).join(', ') + '). Justificatifs de paiement : ' + c.justificatifs.join(', ') + '.';
 
 // Appels Abby
 function client(cle, f = fetch) {
@@ -99,11 +103,11 @@ async function facturer({ stripe2, clientStripe, periode, mode = process.env.ABB
     const inv = await a.appel('POST', '/v2/billing/invoice/' + asso); id = inv.id;
     await a.appel('PATCH', '/v2/billing/invoice/' + id + '/general-informations', {
       headerNote: 'Prestation de services techniques de collecte de dons en ligne (plateforme de dons, traitement des paiements, émission des reçus fiscaux) — période ' + 'du ' + jourFr(periode.du) + ' au ' + jourFr(periode.au) + ', conformément aux conditions générales et à l\'accord conclu avec l\'association.',
-      footerNote: 'Facture réglée par carte bancaire (prélèvements des ' + c.paiements.map(p => jourFr(p.receivedAt)).filter((x, i, t) => t.indexOf(x) === i).join(', ') + '). Justificatifs de paiement : ' + c.justificatifs.join(', ') + '.',
+      footerNote: piedDe(c),
       paymentMethods: ['credit_card'], vatMention: 'not_subject',   // imprime « TVA non applicable, art. 293 B du CGI » (franchise de TVA) ; « vat_not_applicable » imprimait à tort l'art. 259-1 (vérifié sur le PDF d'Abby le 30/11/2026)
       latePenalty: { value: 'three_time_legal_rate' }, lumpSumCompensation: { value: 'forty_euros' } });
     await a.appel('PATCH', '/v2/billing/invoice/' + id + '/timeline', { emittedAt: Math.floor(maintenant / 1000), paymentDelay: 'at_reception', deliveryDate: Math.floor(Date.parse(periode.au + 'T12:00:00Z') / 1000) });
-    await a.appel('PATCH', '/v2/billing/' + id + '/lines', { lines: c.lignes });
+    await a.appel('PATCH', '/v2/billing/' + id + '/lines', { lines: c.lignes, ...(c.remise ? { discount: c.remise } : {}) });
     const lu = await a.appel('GET', '/v2/billing/invoice/' + id);
     const ht = lu && lu.total && lu.total.amountWithTaxAfterDiscount;   // sans TVA : montant TTC = montant HT
     if (ht != null && ht !== c.total) throw new Error('Abby calcule ' + ht + ' au lieu de ' + c.total + ' : facture laissée en brouillon, à vérifier');
@@ -111,7 +115,14 @@ async function facturer({ stripe2, clientStripe, periode, mode = process.env.ABB
     if (mode === 'brouillon') return { ok: true, fait: true, etat: 'brouillon', id, contenu: c };
   }
   // mode « envoi » : finaliser, marquer payée (par carte, aux dates des prélèvements), envoyer par Abby à l'association
-  const lu = await a.appel('GET', '/v2/billing/invoice/' + id);
+  let lu = await a.appel('GET', '/v2/billing/invoice/' + id);
+  if (lu && lu.state === 'draft') {   // brouillon : lignes, remise et notes remises à jour d'après Stripe, puis total revérifié
+    await a.appel('PATCH', '/v2/billing/' + id + '/lines', { lines: c.lignes, ...(c.remise ? { discount: c.remise } : {}) });
+    await a.appel('PATCH', '/v2/billing/invoice/' + id + '/general-informations', { vatMention: 'not_subject', footerNote: piedDe(c) });
+    lu = await a.appel('GET', '/v2/billing/invoice/' + id);
+    const tot = lu && lu.total && lu.total.amountWithTaxAfterDiscount;
+    if (tot != null && tot !== c.total) throw new Error('Abby calcule ' + tot + ' au lieu de ' + c.total + ' : facture laissée en brouillon, à vérifier');
+  }
   if (lu && lu.finalizable === false && lu.state === 'draft') throw new Error('facture non finalisable : ' + JSON.stringify(lu.finalizeRequirements || []).slice(0, 300));
   if (!lu || lu.state === 'draft') { const fz = await a.appel('PATCH', '/v2/billing/' + id + '/finalize'); numero = (fz && fz.number) || numero; }
   const lu2 = await a.appel('GET', '/v2/billing/invoice/' + id); numero = (lu2 && lu2.number) || numero;

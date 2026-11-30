@@ -15,9 +15,9 @@ function fauxAbby(opts = {}) { const appels = [], factures = {}; let n = 0;
     if (o.method === 'GET' && u.startsWith('/organizations')) return rep(200, { data: [{ id: 'org-asso', name: 'EMOUNATEHA' }] });
     let m;
     if (o.method === 'POST' && (m = u.match(/^\/v2\/billing\/invoice\/(.+)$/))) { const id = 'inv-' + ++n; factures[id] = { id, customer: m[1], state: 'draft', lines: [] }; return rep(201, { id, state: 'draft' }); }
-    if ((m = u.match(/^\/v2\/billing\/invoice\/([^/]+)$/)) && o.method === 'GET') { const x = factures[m[1]]; const tot = x.lines.reduce((t, l) => t + l.unitPrice * l.quantity, 0) + (opts.ecart || 0); return rep(200, { ...x, finalizable: true, total: { amountWithTaxAfterDiscount: tot, remainingAmountWithTax: x.state === 'paid' ? 0 : tot } }); }
-    if ((m = u.match(/^\/v2\/billing\/([^/]+)\/lines$/))) { factures[m[1]].lines = corps.lines; return rep(200, {}); }
-    if ((m = u.match(/^\/v2\/billing\/([^/]+)\/finalize$/))) { factures[m[1]].state = 'finalized'; factures[m[1]].number = 'F-2026-0' + n; return rep(200, { state: 'finalized', number: factures[m[1]].number }); }
+    if ((m = u.match(/^\/v2\/billing\/invoice\/([^/]+)$/)) && o.method === 'GET') { const x = factures[m[1]]; const tot = x.lines.reduce((t, l) => t + l.unitPrice * l.quantity, 0) - ((x.discount && x.discount.amount) || 0) + (opts.ecart || 0); const neg = x.lines.some(l => l.unitPrice < 0); return rep(200, { ...x, finalizable: !neg, finalizeRequirements: neg ? [{ name: 'HasValidLineDiscountAmount', message: 'Le montant de la remise ne peut pas être supérieur au montant HT avant remise.' }] : [], total: { amountWithTaxAfterDiscount: tot, remainingAmountWithTax: x.state === 'paid' ? 0 : tot } }); }
+    if ((m = u.match(/^\/v2\/billing\/([^/]+)\/lines$/))) { factures[m[1]].lines = corps.lines; factures[m[1]].discount = corps.discount || null; return rep(200, {}); }
+    if ((m = u.match(/^\/v2\/billing\/([^/]+)\/finalize$/))) { if (factures[m[1]].lines.some(l => l.unitPrice < 0)) return rep(400, { message: 'HasValidLineDiscountAmount' }); factures[m[1]].state = 'finalized'; factures[m[1]].number = 'F-2026-0' + n; return rep(200, { state: 'finalized', number: factures[m[1]].number }); }
     if ((m = u.match(/^\/v2\/accounting-billing\/invoice\/([^/]+)\/reconciliate$/))) { factures[m[1]].state = 'paid'; factures[m[1]].paiements = corps.payments; return rep(200, null); }
     if ((m = u.match(/^\/v2\/billing\/([^/]+)\/send-by-email$/))) { factures[m[1]].envoi = corps; return rep(204, null); }
     if (/general-informations|timeline/.test(u)) { const id = u.split('/')[4]; factures[id][u.endsWith('timeline') ? 'timeline' : 'infos'] = corps; return rep(200, {}); }
@@ -36,7 +36,7 @@ const P = { du: '2026-11-30', au: '2026-12-06' }, CLE = 'cle-essai';
   T('Contenu de la facture : libellé légal, deux lignes, total au centime');
   const L = [{ id: 'a', numero: 'X1', payeLe: '2026-12-01', montant: 20540, dons: 10290, cagnottes: 10250, deduit: 0 }, { id: 'e', numero: 'X5', payeLe: '2026-12-03', montant: 900, dons: 1100, cagnottes: 0, deduit: 200 }];
   const c = A.contenu(P, L);
-  ok(c.lignes.length === 3 && c.total === 21440 && c.controle, '3 lignes (dons, cagnottes, déduction), total 214,40 € = somme des prélèvements', c);
+  ok(c.lignes.length === 2 && c.remise && c.remise.mode === 'AMOUNT' && c.remise.amount === 200 && c.lignes.every(l => l.unitPrice > 0) && c.total === 21440 && c.controle, '2 lignes (dons, cagnottes) + remise globale de 2,00 € (jamais de ligne négative, refusée par Abby), total 214,40 € = somme des prélèvements', c);
   ok(/Prestation de services techniques de collecte de dons en ligne/.test(c.lignes[0].designation) && /7 % HT/.test(c.lignes[0].description) && /du 30\/11\/2026 au 06\/12\/2026/.test(c.lignes[0].description), 'ligne « dons » : prestation désignée précisément, 7 % HT, période');
   ok(/cagnottes « Besoins »/.test(c.lignes[1].designation) && !/%/.test(c.lignes[1].designation + c.lignes[1].description) && /conditions générales/.test(c.lignes[1].description), 'ligne « cagnottes » : aucun pourcentage, renvoi aux conditions générales');
   ok(c.lignes.every(l => l.vatCode === 'FR_00HT' && l.type === 'service_delivery' && l.quantity === 1), 'sans TVA (HT), prestation de service');
@@ -60,6 +60,16 @@ const P = { du: '2026-11-30', au: '2026-12-06' }, CLE = 'cle-essai';
   ok(fa.envoi && fa.envoi.emails[0] === 'asso@exemple.org' && /déjà réglée par carte/.test(fa.envoi.content) && /205,40/.test(fa.envoi.content), 'envoyée par Abby à l\'association, « déjà réglée, aucun paiement à faire »');
   const avant = Ab.appels.length; r = await A.facturer({ stripe2: S, clientStripe: 'cus', periode: P, mode: 'envoi', cle: CLE, emailAsso: 'asso@exemple.org', f: Ab.f });
   ok(!r.fait && /déjà envoyée/.test(r.raison) && Ab.appels.length === avant, '3e passage : rien (jamais deux envois)');
+
+  T('Cas réel du 30/11/2026 : brouillon fait avec une ligne négative → remis à jour (remise globale), puis finalisé et envoyé');
+  { const Sx = fauxStripe([facture('a', 'X1', '2026-11-27', 118, { dons: '118', cagnottes: '60', deduit: '60' })]), Ax = fauxAbby();
+    const r0 = await Ax.f('https://api.abby.fr/v2/billing/invoice/org-asso', { method: 'POST' }); const idx = JSON.parse(await r0.text()).id;
+    Ax.factures[idx].lines = [{ unitPrice: 118, quantity: 1 }, { unitPrice: 60, quantity: 1 }, { unitPrice: -60, quantity: 1 }];
+    Sx.invoices.update('a', { metadata: { abby: idx, abby_etat: 'brouillon' } }); Sx.maj.length = 0;
+    const rx = await A.facturer({ stripe2: Sx, clientStripe: 'cus', periode: { du: '2026-11-13', au: '2026-11-29' }, mode: 'envoi', cle: CLE, emailAsso: 'asso@exemple.org', f: Ax.f });
+    const fx = Ax.factures[idx];
+    ok(rx.ok && rx.etat === 'envoyee' && fx.lines.every(l => l.unitPrice > 0) && fx.discount && fx.discount.amount === 60 && fx.state === 'paid' && fx.envoi && Object.keys(Ax.factures).length === 1, 'même brouillon remis à jour (plus de ligne négative, remise de 0,60 €), finalisé, payé, envoyé ; aucune autre facture', rx);
+    ok(fx.paiements && fx.paiements.reduce((t, p) => t + p.amount, 0) === 118, 'payée au centime : 1,18 € (montant réellement prélevé)', fx.paiements); }
 
   T('Garde-fous');
   r = await A.facturer({ stripe2: S, clientStripe: 'cus', periode: P, cle: '', f: Ab.f }); ok(!r.fait && /ABBY_API_KEY/.test(r.raison), 'sans clé Abby : rien');
