@@ -322,6 +322,29 @@ async function publiques(req, res, url, { pool, send, authorized, envVar }) {
     return json(200, { chauffeur: !!r, position: r ? visible(r, r.termine) : null, etapes: r ? r.etapes || {} : {}, termine: r ? r.termine : null, plan: r ? r.plan : null,
       cortege: c ? { position: visible(c, r && r.termine) } : null }, 'no-store');
   }
+  // notification d'essai à TOUS les téléphones abonnés, déclenchée depuis l'ordinateur de Yarone (1er déc 2026).
+  // Protégée par la clé privée des notifications (connue seulement de Vercel et de son ordinateur) : en-tête x-essai = sha256("essai-tous:" + VAPID_PRIVATE).
+  if (p === '/api/allumages/rappels/essai-tous' && req.method === 'POST') {
+    if (tropDeDemandes(ip, 3)) return json(429, { error: 'Trop d\'essais, réessayez dans une minute' });
+    const pub = envVar('VAPID_PUBLIC'), priv = envVar('VAPID_PRIVATE'); if (!pub || !priv) return json(503, { error: 'Notifications pas encore configurées sur le serveur' });
+    const attendu = crypto.createHash('sha256').update('essai-tous:' + priv).digest(), recu = Buffer.from(String(req.headers['x-essai'] || ''), 'hex');
+    if (recu.length !== attendu.length || !crypto.timingSafeEqual(recu, attendu)) return json(403, { error: 'refusé' });
+    await preparer(pool);
+    if (!webpush) webpush = require('web-push');
+    webpush.setVapidDetails('mailto:' + (envVar('VAPID_CONTACT') || 'contact@emounateha.fr'), pub, priv);
+    const rows = (await pool.query('select endpoint, abonnement from public.allumages_rappels')).rows, envois = [];
+    for (const x of rows) {
+      const ab = typeof x.abonnement === 'string' ? JSON.parse(x.abonnement) : x.abonnement;
+      try {
+        await webpush.sendNotification(ab, JSON.stringify({ titre: 'Essai Émounatéha 🕎', corps: 'Notification de test envoyée par le serveur : tout fonctionne.', tag: 'essai-serveur', url: '/tournee-de-hanouka/' }), { TTL: 600, urgency: 'high' });
+        envois.push({ ok: true, service: new URL(x.endpoint).hostname });
+      } catch (e) {
+        if (e.statusCode === 404 || e.statusCode === 410) await pool.query('delete from public.allumages_rappels where endpoint = $1', [x.endpoint]);
+        envois.push({ ok: false, code: e.statusCode || null, service: (() => { try { return new URL(x.endpoint).hostname; } catch (z) { return '?'; } })() });
+      }
+    }
+    return json(200, { abonnes: rows.length, envois });
+  }
   if (p === '/api/allumages/rappels/essai' && req.method === 'POST') {   // notification d'essai, tout de suite, sur ce téléphone seulement
     if (tropDeDemandes(ip, 6)) return json(429, { error: 'Trop d\'essais, réessayez dans une minute' });
     let b; try { b = await lireJson(req, 4096); } catch (e) { return json(400, { error: 'demande invalide' }); }
