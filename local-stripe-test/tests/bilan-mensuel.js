@@ -31,7 +31,7 @@ const facture = (id, cree, paye, ids, montant, o = {}) => W.factures.push({ id, 
   ok(b.besoins[0].personne === 8800 && b.besoins[0].regle === 'moitié du reste', 'cagnotte : 88 € pour la personne sur 100 €, règle indiquée', b.besoins[0]);
   ok(b.factures.length === 1, 'facture non payée : pas dans le bilan', b.factures);
   const m = B.mail(b, false);
-  ok(/Bilan des commissions de décembre 2026/.test(m.subject) && /TOTAL DES COMMISSIONS REÇUES/.test(m.pdfHtml) && /Cagnotte « Famille Lévy »/.test(m.pdfHtml) && /Hanouka/.test(m.pdfHtml) && /Trop-perçu rendu/.test(m.pdfHtml), 'PDF : total, cagnottes et dons généraux séparés, trop-perçu', m.subject);
+  ok(/^\[TEST\] URSSAF décembre 2026 : déclarer 10,00 €, payer 2,70 € \(27 %\)$/.test(m.subject) && /Cotisations URSSAF à payer : 27 %/.test(m.pdfHtml) && /Réserve gardée sur Stripe par sécurité : 30 %/.test(m.pdfHtml) && /À DÉCLARER À L'URSSAF : 10,00 €/.test(m.text) && /COTISATIONS À PAYER \(27 %\) : 2,70 €/.test(m.text) && /TOTAL DES COMMISSIONS REÇUES/.test(m.pdfHtml) && /Cagnotte « Famille Lévy »/.test(m.pdfHtml) && /Hanouka/.test(m.pdfHtml) && /Trop-perçu rendu/.test(m.pdfHtml), 'PDF et mail : URSSAF à déclarer (10,00 €), à payer 27 % (2,70 €), réserve 30 % ; total, cagnottes et dons généraux séparés, trop-perçu', m.subject);
   ok(/TOTAL DES COMMISSIONS REÇUES";.*;\d/.test(m.csv.replace(/\r\n/g, '\n').split('\n').pop()) && m.csv.split('\r\n').filter(l => /^"(Don général|Cagnotte)"/.test(l)).length === 2, 'CSV : une ligne par don, total à la fin', m.csv.slice(-200));
 
   console.log('\n— Envoi : une seule fois par mois');

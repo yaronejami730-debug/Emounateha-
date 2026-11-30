@@ -7,6 +7,9 @@
 // Lecture seule sur les deux comptes Stripe : rien n'est créé, payé ou viré.
 const C = require('./commission.js'), R = require('./releve.js'), G = require('./gabarit.js'), { TEAL, GRIS, esc } = G;
 const ENTREES = new Set(['charge', 'payment']), SORTIES = new Set(['refund', 'payment_refund', 'payment_failure_refund', 'refund_failure', 'payment_reversal']), LITIGES = new Set(['adjustment']);
+// URSSAF (Yarone, 30 nov 2026) : 27 % = ce qui sera vraiment payé ; 30 % = la réserve gardée sur Stripe par sécurité (commission.js, RESERVE)
+const TAUX_URSSAF = Math.max(0, Math.min(90, Number(process.env.URSSAF_TAUX || 27))), RESERVE_URSSAF = Math.max(0, Math.min(90, Number(process.env.COMMISSION_RESERVE || 30)));
+const urssaf = recu => { const ca = Math.max(0, recu), aPayer = Math.round(ca * TAUX_URSSAF / 100), reserve = Math.round(ca * RESERVE_URSSAF / 100); return { ca, aPayer, reserve, marge: reserve - aPayer }; };
 const eur = c => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const S = (L, k) => L.reduce((a, l) => a + (Number(l[k]) || 0), 0);
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -67,8 +70,8 @@ function tableDons(L, besoin) {
   let h = '';
   for (const [objet, G2] of groupes) {
     h += `<p style="margin:12px 0 4px;font-size:13px;font-weight:bold;color:${TEAL}">${besoin ? 'Cagnotte « ' + esc(objet) + ' »' : esc(objet)} <span style="font-weight:normal;color:${GRIS};font-size:11px">· ${G2.length} ligne${G2.length > 1 ? 's' : ''} · commission ${eur(S(G2, 'com'))}</span></p>` +
-      `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;table-layout:fixed"><tr><th style="${th};text-align:left;width:12%">Date</th><th style="${th};text-align:left;width:17%">Donateur</th><th style="${th};text-align:left;width:14%">ID de paiement Stripe</th><th style="${th}">Don</th><th style="${th}">Frais Stripe</th><th style="${th}">Net</th>${besoin ? `<th style="${th}">Pour la personne</th>` : ''}<th style="${th};text-align:left">Règle</th><th style="${th}">Commission</th></tr>` +
-      G2.map(l => `<tr><td style="${td};text-align:left">${esc(l.date)}</td><td style="${td};text-align:left;white-space:normal">${l.nature !== 'Don' ? '<b style="color:#b45309">' + esc(l.nature) + '</b> · ' : ''}${esc(l.donateur)}${l.recu ? '<br><span style="color:' + GRIS + ';font-size:9px">reçu ' + esc(l.recu) + '</span>' : ''}</td><td style="${td};text-align:left;white-space:normal;overflow-wrap:anywhere;font-family:Menlo,monospace;font-size:9px">${esc(l.paiement)}</td><td style="${td}">${eur(l.brut)}</td><td style="${td};color:#b45309">− ${eur(l.frais)}</td><td style="${td}">${eur(l.net)}</td>${besoin ? `<td style="${td}">${l.personne == null ? '—' : eur(l.personne)}</td>` : ''}<td style="${td};text-align:left;white-space:normal;font-size:9.5px">${esc(l.regle)}</td><td style="${td};font-weight:bold;color:${TEAL}">${eur(l.com)}</td></tr>`).join('') +
+      `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;table-layout:auto"><tr><th style="${th};text-align:left;width:12%">Date</th><th style="${th};text-align:left;width:17%">Donateur</th><th style="${th};text-align:left;width:14%">ID de paiement Stripe</th><th style="${th}">Don</th><th style="${th}">Frais Stripe</th><th style="${th}">Net</th>${besoin ? `<th style="${th}">Pour la personne</th>` : ''}<th style="${th};text-align:left">Règle</th><th style="${th}">Commission</th></tr>` +
+      G2.map(l => `<tr><td style="${td};text-align:left;white-space:normal">${esc(l.date)}</td><td style="${td};text-align:left;white-space:normal">${l.nature !== 'Don' ? '<b style="color:#b45309">' + esc(l.nature) + '</b> · ' : ''}${esc(l.donateur)}${l.recu ? '<br><span style="color:' + GRIS + ';font-size:9px">reçu ' + esc(l.recu) + '</span>' : ''}</td><td style="${td};text-align:left;white-space:normal;overflow-wrap:anywhere;font-family:Menlo,monospace;font-size:9px">${esc(l.paiement)}</td><td style="${td}">${eur(l.brut)}</td><td style="${td};color:#b45309">− ${eur(l.frais)}</td><td style="${td}">${eur(l.net)}</td>${besoin ? `<td style="${td}">${l.personne == null ? '—' : eur(l.personne)}</td>` : ''}<td style="${td};text-align:left;white-space:normal;font-size:9.5px">${esc(l.regle)}</td><td style="${td};font-weight:bold;color:${TEAL}">${eur(l.com)}</td></tr>`).join('') +
       `<tr><td colspan="3" style="padding:6px 4px;border-top:2px solid ${TEAL};font-weight:bold;font-size:11px">Sous-total ${esc(objet)}</td><td style="${td};border-top:2px solid ${TEAL};font-weight:bold">${eur(S(G2, 'brut'))}</td><td style="${td};border-top:2px solid ${TEAL};font-weight:bold">− ${eur(S(G2, 'frais'))}</td><td style="${td};border-top:2px solid ${TEAL};font-weight:bold">${eur(S(G2, 'net'))}</td>${besoin ? `<td style="${td};border-top:2px solid ${TEAL};font-weight:bold">${eur(S(G2.filter(l => l.personne != null), 'personne'))}</td>` : ''}<td style="border-top:2px solid ${TEAL}"></td><td style="${td};border-top:2px solid ${TEAL};font-weight:bold;color:${TEAL}">${eur(S(G2, 'com'))}</td></tr></table>`;
   }
   return h;
@@ -76,7 +79,9 @@ function tableDons(L, besoin) {
 function corps(b, pourPdf) {
   const T = b.T, f = b.factures, ligne = (l, v, gras) => `<tr><td style="padding:8px 14px 0;font-size:14px${gras ? ';font-weight:bold' : ''}">${l}</td><td style="padding:8px 14px 0;text-align:right;font-size:14px;white-space:nowrap${gras ? ';font-weight:bold' : ''}">${v}</td></tr>`;
   return G.bandeau({ titre: 'Bilan des commissions — ' + moisLong(b.mois), sous: 'Prestataire technique · pour la déclaration URSSAF', pourPdf }) +
-    G.montant({ etiquette: 'Total des commissions reçues en ' + moisLong(b.mois), valeur: eur(T.recu), etat: f.length + ' facture' + (f.length > 1 ? 's' : '') + ' payée' + (f.length > 1 ? 's' : '') + ' par carte dans le mois' }) +
+    (U => G.montant({ etiquette: 'URSSAF — à déclarer pour ' + moisLong(b.mois), valeur: eur(U.ca), etat: 'Cotisations à payer (' + TAUX_URSSAF + ' %) : ' + eur(U.aPayer) }) +
+      `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:16px 0 6px;background:#fff9ea;border:1px solid #f5d48a;border-radius:10px">${ligne('Chiffre d\'affaires à déclarer (commissions reçues en ' + esc(moisLong(b.mois)) + ')', eur(U.ca), true)}${ligne('Cotisations URSSAF à payer : ' + TAUX_URSSAF + ' %', eur(U.aPayer), true)}${ligne('Réserve gardée sur Stripe par sécurité : ' + RESERVE_URSSAF + ' %', eur(U.reserve))}<tr><td colspan="2" style="padding:8px 14px 12px;font-size:12.5px;color:${GRIS}">La réserve de ${RESERVE_URSSAF} % est virée sur votre compte le dernier jour du mois (libellé « URSSAF »). Après paiement des ${TAUX_URSSAF} %, il vous reste environ ${eur(U.marge)}.</td></tr></table>`)(urssaf(T.recu)) +
+    `<p style="margin:14px 0 0;font-size:13px;color:${GRIS}">${f.length} facture${f.length > 1 ? 's' : ''} de commission payée${f.length > 1 ? 's' : ''} par carte dans le mois — détail ci-dessous.</p>` +
     G.reperes([{ l: 'Dons généraux', v: eur(T.general), sous: S(b.general.filter(l => l.nature === 'Don'), 'brut') ? 'sur ' + eur(S(b.general, 'brut')) + ' de dons' : '' }, { l: 'Cagnottes (besoins)', v: eur(T.besoins), sous: S(b.besoins, 'brut') ? 'sur ' + eur(S(b.besoins, 'brut')) + ' de dons' : '' }, { l: 'Trop-perçu rendu', v: T.avoir ? '− ' + eur(T.avoir) : '0,00 €', sous: 'déduit des factures' }]) +
     `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:20px 0 0;background:#f3f7f7;border-radius:10px">${ligne('Commissions sur les dons généraux (' + C.TAUX + ' %)', eur(T.general))}${ligne('Commissions sur les cagnottes (moitié de ce qui reste après les 88 % de la personne et les frais Stripe)', eur(T.besoins))}${T.avoir ? ligne('− Trop-perçu rendu à l\'association', '− ' + eur(T.avoir)) : ''}` +
     `<tr><td style="padding:12px 14px;font-weight:bold;font-size:16px;border-top:2px solid ${TEAL}">= TOTAL DES COMMISSIONS REÇUES</td><td style="padding:12px 14px;text-align:right;font-weight:bold;font-size:20px;color:${TEAL};border-top:2px solid ${TEAL};white-space:nowrap">${eur(T.recu)}</td></tr></table>` +
@@ -96,8 +101,9 @@ function csv(b) {
   return '﻿' + L.join('\r\n');
 }
 function mail(b, live) {
-  const subject = (live ? '' : '[TEST] ') + 'Bilan des commissions de ' + moisLong(b.mois) + ' : ' + eur(b.T.recu) + ' reçus';
-  const text = ['Bilan des commissions de ' + moisLong(b.mois) + ' (pour la déclaration URSSAF).', '', 'Dons généraux (' + C.TAUX + ' %) : ' + eur(b.T.general), 'Cagnottes (besoins) : ' + eur(b.T.besoins), 'Trop-perçu rendu : − ' + eur(b.T.avoir), 'TOTAL DES COMMISSIONS REÇUES : ' + eur(b.T.recu), '', b.factures.length + ' facture(s) payée(s) dans le mois. Détail don par don dans le PDF et le CSV joints.'].join('\n');
+  const U = urssaf(b.T.recu);
+  const subject = (live ? '' : '[TEST] ') + 'URSSAF ' + moisLong(b.mois) + ' : déclarer ' + eur(U.ca) + ', payer ' + eur(U.aPayer) + ' (' + TAUX_URSSAF + ' %)';
+  const text = ['Bilan des commissions de ' + moisLong(b.mois) + ' (pour la déclaration URSSAF).', '', 'À DÉCLARER À L\'URSSAF : ' + eur(U.ca) + ' de chiffre d\'affaires.', 'COTISATIONS À PAYER (' + TAUX_URSSAF + ' %) : ' + eur(U.aPayer) + '.', 'Réserve gardée sur Stripe par sécurité (' + RESERVE_URSSAF + ' %) : ' + eur(U.reserve) + ' ; après paiement, il reste environ ' + eur(U.marge) + '.', '', 'Dons généraux (' + C.TAUX + ' %) : ' + eur(b.T.general), 'Cagnottes (besoins) : ' + eur(b.T.besoins), 'Trop-perçu rendu : − ' + eur(b.T.avoir), 'TOTAL DES COMMISSIONS REÇUES : ' + eur(b.T.recu), '', b.factures.length + ' facture(s) payée(s) dans le mois. Détail don par don dans le PDF et le CSV joints.'].join('\n');
   return { subject, text, html: G.enMail(corps(b, false), 'En pièces jointes : le bilan en PDF (à garder pour l\'URSSAF) et le détail en CSV.'), pdfHtml: G.enPdf(corps(b, true)), csv: csv(b), fichier: 'commissions_' + b.mois };
 }
 
@@ -106,7 +112,7 @@ function monter(app, { stripe, adminOk, mailer, load, save, pdfTampon, stripe2 =
   app.post('/api/admin/commission/bilan-mensuel', async (req, res) => {
     if (!adminOk(req, res)) return;
     try {
-      const to = String(process.env.COMMISSION_EMAIL || '').trim();
+      const to = String(process.env.BILAN_EMAIL || process.env.COMMISSION_EMAIL || '').trim();   // BILAN_EMAIL : adresse du bilan URSSAF du 1er du mois (sinon celle des relevés)
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) return res.json({ ok: true, envoye: false, raison: 'COMMISSION_EMAIL non renseigné' });
       if (!stripe || !stripe2) return res.json({ ok: true, envoye: false, raison: 'clés Stripe absentes' });
       const b0 = req.body || {}, mois = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(b0.mois || '')) ? b0.mois : moisPrecedent(parisMois(Date.now())), d = load();
@@ -122,4 +128,4 @@ function monter(app, { stripe, adminOk, mailer, load, save, pdfTampon, stripe2 =
   });
 }
 
-module.exports = { bilan, corps, csv, mail, monter, moisPrecedent, bornes };
+module.exports = { bilan, corps, csv, mail, monter, moisPrecedent, bornes, urssaf, TAUX_URSSAF, RESERVE_URSSAF };
