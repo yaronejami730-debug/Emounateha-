@@ -48,7 +48,7 @@ const P = { du: '2026-11-30', au: '2026-12-06' }, CLE = 'cle-essai';
   const fa = Ab.factures['inv-1'];
   ok(r.ok && r.fait && r.etat === 'brouillon' && fa && fa.customer === 'org-asso' && fa.lines.length === 2 && fa.state === 'draft', 'facture créée en brouillon pour l\'association (EMOUNATEHA), 2 lignes', r);
   ok(!Ab.appels.some(([, u]) => /finalize|send-by-email|reconciliate/.test(u)), 'brouillon : ni finalisée, ni envoyée, ni marquée payée');
-  ok(fa.infos && fa.infos.vatMention === 'vat_not_applicable' && /collecte de dons en ligne/.test(fa.infos.headerNote) && fa.infos.lumpSumCompensation.value === 'forty_euros' && fa.infos.latePenalty, 'mentions : TVA non applicable, pénalités de retard, indemnité de 40 €, désignation précise');
+  ok(fa.infos && fa.infos.vatMention === 'not_subject' && /collecte de dons en ligne/.test(fa.infos.headerNote) && fa.infos.lumpSumCompensation.value === 'forty_euros' && fa.infos.latePenalty, 'mentions : « TVA non applicable, art. 293 B du CGI » (réglage not_subject d\'Abby), pénalités de retard, indemnité de 40 €, désignation précise');
   ok(S.maj.length === 1 && S.maj[0][0] === 'a' && S.maj[0][1].metadata.abby === 'inv-1', 'seul le prélèvement de la semaine est marqué « facturé » (celui de la semaine d\'avant n\'est pas pris)', S.maj);
   r = await A.facturer({ stripe2: S, clientStripe: 'cus', periode: P, mode: 'brouillon', cle: CLE, emailAsso: 'asso@exemple.org', f: Ab.f });
   ok(!r.fait && /déjà préparée/.test(r.raison) && Object.keys(Ab.factures).length === 1, '2e passage : aucune nouvelle facture', r);

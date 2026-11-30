@@ -100,7 +100,8 @@ async function facturer({ stripe2, clientStripe, periode, mode = process.env.ABB
     await a.appel('PATCH', '/v2/billing/invoice/' + id + '/general-informations', {
       headerNote: 'Prestation de services techniques de collecte de dons en ligne (plateforme de dons, traitement des paiements, émission des reçus fiscaux) — période ' + 'du ' + jourFr(periode.du) + ' au ' + jourFr(periode.au) + ', conformément aux conditions générales et à l\'accord conclu avec l\'association.',
       footerNote: 'Facture réglée par carte bancaire (prélèvements des ' + c.paiements.map(p => jourFr(p.receivedAt)).filter((x, i, t) => t.indexOf(x) === i).join(', ') + '). Justificatifs de paiement : ' + c.justificatifs.join(', ') + '.',
-      paymentMethods: ['credit_card'], vatMention: 'vat_not_applicable', latePenalty: { value: 'three_time_legal_rate' }, lumpSumCompensation: { value: 'forty_euros' } });
+      paymentMethods: ['credit_card'], vatMention: 'not_subject',   // imprime « TVA non applicable, art. 293 B du CGI » (franchise de TVA) ; « vat_not_applicable » imprimait à tort l'art. 259-1 (vérifié sur le PDF d'Abby le 30/11/2026)
+      latePenalty: { value: 'three_time_legal_rate' }, lumpSumCompensation: { value: 'forty_euros' } });
     await a.appel('PATCH', '/v2/billing/invoice/' + id + '/timeline', { emittedAt: Math.floor(maintenant / 1000), paymentDelay: 'at_reception', deliveryDate: Math.floor(Date.parse(periode.au + 'T12:00:00Z') / 1000) });
     await a.appel('PATCH', '/v2/billing/' + id + '/lines', { lines: c.lignes });
     const lu = await a.appel('GET', '/v2/billing/invoice/' + id);
