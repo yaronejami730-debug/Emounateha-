@@ -103,7 +103,18 @@
   var departActuel = function () { return DEP.departs.filter(function (d) { return d.id === E.depart; })[0] || null; };
 
   // --- carte : fond sombre (nuit), tracés dorés
-  var carte = L.map('carte', { zoomControl: true, minZoom: 8, maxZoom: 18 });
+
+  // un repère à moitié sorti de la carte est masqué (il revient dès qu'on déplace la carte vers lui) : jamais de pastille coupée au bord
+  function bordsCarte(m) {
+    var box = m.getContainer().getBoundingClientRect();
+    [].forEach.call(m.getContainer().querySelectorAll('.leaflet-marker-icon'), function (el) {
+      var r = el.getBoundingClientRect(), dedans = r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+      el.style.visibility = dedans ? '' : 'hidden';
+    });
+  }
+  function surveillerBords(m) { var prevu = false, go = function () { if (prevu) return; prevu = true; requestAnimationFrame(function () { prevu = false; bordsCarte(m); }); }; m.on('move moveend zoomend viewreset layeradd resize', go); setInterval(function () { bordsCarte(m); }, 1000); go(); }
+  var carte = L.map('carte', { zoomControl: true, minZoom: 8, maxZoom: 18, renderer: L.svg({ padding: 0 }) });   // calque des tracés à la taille exacte de la carte
+  surveillerBords(carte);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'tuiles-nuit', attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs d\'OpenStreetMap</a>' }).addTo(carte);   // carte OpenStreetMap, assombrie en CSS (ambiance nuit)
   carte.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
   carte.fitBounds(L.latLngBounds([48.79, 2.21], [48.93, 2.48]));   // Paris et petite couronne

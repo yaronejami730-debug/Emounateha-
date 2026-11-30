@@ -10,19 +10,24 @@ main{max-width:1080px;margin:0 auto;padding:34px 18px 70px}
 h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(26px,6vw,36px);color:#1f6a72;margin-bottom:6px;text-align:center}
 .intro{text-align:center;color:#3d5559;max-width:620px;margin:0 auto 28px;font-size:15px}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
-.cag{display:flex;flex-direction:column;background:#fff;border:1px solid #e1e9e9;border-radius:18px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 6px 18px rgba(20,39,42,.06);transition:transform .15s,box-shadow .15s}
-.cag:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(20,39,42,.12)}
-.cag:focus-visible{outline:3px solid #d0a848;outline-offset:3px}
-.vis{aspect-ratio:4/3;background:linear-gradient(180deg,#eef5f5,#e2eded);display:flex;align-items:center;justify-content:center}
-.vis img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}
-.vis img.logo{width:42%;max-width:150px;height:auto;opacity:.95}
-.txt{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
-.txt h2{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:18px;line-height:1.3;color:#1b3a3e}
-.txt .pour{font-size:13px;color:#1f6a72;font-weight:600}
-.txt p{font-size:14px;color:#3d5559;display:-webkit-box;-webkit-line-clamp:4;line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.voir{margin-top:auto;padding-top:10px;font-weight:700;font-size:14px;color:#1f6a72}
+.cag{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid #e1e9e9;border-top:4px solid #d0a848;border-radius:18px;padding:22px 20px 20px;box-shadow:0 6px 18px rgba(20,39,42,.06)}
+.cag h2{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:19px;line-height:1.3;color:#1b3a3e}
+.cag .pour{font-size:13px;color:#1f6a72;font-weight:600}
+.cag p{font-size:14.5px;color:#3d5559;white-space:pre-line}
+.part{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 28px;border-radius:99px;background:linear-gradient(180deg,#f3e08f 0%,#e8d078 40%,#d0a848 100%);border:1.5px solid #e8d078;color:#1b2b2d;text-decoration:none;font:700 15px/1.2 'EmouFr','EmouHe','Inter',serif;letter-spacing:.03em;box-shadow:0 6px 16px rgba(208,168,72,.35)}
+.part:hover{background:linear-gradient(180deg,#fbeba8 0%,#f0dc8a 40%,#dcb856 100%)}.part:active{transform:scale(.97)}
+.part:focus-visible{outline:3px solid #1f6a72;outline-offset:3px}
 .vide{text-align:center;color:#5a7175;background:#fff;border:1px solid #e1e9e9;border-radius:16px;padding:26px 18px}
-footer{text-align:center;color:#6b8184;font-size:13px;padding:24px}footer a{color:#1f6a72}
+.pied{background:#1f6a72 url(/header.jpg) center/cover;color:#eaf3f3;text-align:center;padding:42px 22px 26px;margin-top:20px}
+.pied .lg{display:inline-flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none;color:#f3e08f;font:700 20px/1.2 'EmouFr','EmouHe','Inter',serif;letter-spacing:.06em}
+.pied .lg img{width:64px;height:64px;border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.pied .dev{margin:6px 0 18px;font-size:13.5px;color:#d7e8e8}
+.pied nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin:0 auto 18px;max-width:640px}
+.pied nav a{color:#fff;text-decoration:none;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+.pied nav a:hover{color:#f3e08f}
+.pied .ct{font-size:13.5px;color:#d7e8e8;line-height:1.8}.pied .ct a{color:#f3e08f;text-decoration:none}
+.pied .lgl{margin-top:14px;font-size:12.5px;color:#bcd6d6}.pied .lgl a{color:#bcd6d6;text-decoration:none;display:inline-flex;align-items:center;min-height:36px;margin:0 6px}
+.pied .yj{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.18);font-size:12px;color:#a9c7c7}.pied .yj a{color:#f3e08f;text-decoration:none}
 @media(max-width:800px){*{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}main{padding-top:26px}}
 </style><link rel="stylesheet" href="/fade.css?v=3">
 <link rel="stylesheet" href="/typo.css?v=76">
@@ -55,10 +60,17 @@ footer{text-align:center;color:#6b8184;font-size:13px;padding:24px}footer a{colo
   <p class="intro">Chaque cagnotte aide une personne ou une famille. Choisissez celle que vous voulez soutenir : la page de la cagnotte vous explique tout.</p>
   <div class="grille" id="grille" aria-live="polite"></div>
 </main>
-<footer><a href="/">← Retour au site</a></footer>
+<footer class="pied">
+  <a class="lg" href="/"><img src="/logo-web.webp?v=1" alt="" width="64" height="64" loading="lazy"><span>Émounatéha</span></a>
+  <p class="dev">Sensibiliser · Aider · Lutter · Distribuer · Favoriser</p>
+  <nav aria-label="Liens du site"><a href="/">Accueil</a><a href="https://clubhai.emounateha.fr/">Club ’Haï</a><a href="/colis/">Colis de Chabbat</a><a href="https://don.emounateha.fr/">Faire un don</a><a href="https://wa.me/33669670770" target="_blank" rel="noopener">Nous écrire</a></nav>
+  <p class="ct">Association à but non lucratif · <a href="tel:+33669670770">06 69 67 07 70</a></p>
+  <p class="lgl"><a href="/mentions-legales/">Mentions légales</a>·<a href="/cgv/">CGV</a>·<a href="/confidentialite/">Confidentialité</a></p>
+  <p class="yj">Site réalisé par <a href="https://wa.me/33783259157" target="_blank" rel="noopener">YJ Solutions</a></p>
+</footer>
 <script>
-/* Toutes les cagnottes ouvertes, SANS AUCUN CHIFFRE (ni objectif ni montant) : on clique sur une cagnotte pour voir sa page.
-   Photo : déposer /cagnottes/photos/<slug>.webp (ou .jpg) ; tant qu'il n'y en a pas, le logo d'Émounatéha s'affiche à la place. */
+/* Toutes les cagnottes ouvertes, SANS AUCUN CHIFFRE (ni objectif ni montant) : le texte de chaque cagnotte et un bouton « Participer »
+   qui ouvre sa page (don.emounateha.fr/besoin/<slug>). Les photos de la cagnotte s'affichent sur sa page, à la place du logo. */
 (function () {
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var g = document.getElementById('grille');
@@ -69,24 +81,15 @@ footer{text-align:center;color:#6b8184;font-size:13px;padding:24px}footer a{colo
     if (!L.length) { vide('Aucune cagnotte ouverte pour le moment. Revenez bientôt.'); return; }
     g.innerHTML = L.map(function (b) {
       var lien = /^https:\/\/don\.emounateha\.fr\//.test(b.lien || '') ? b.lien : 'https://don.emounateha.fr/besoin/' + encodeURIComponent(b.slug);
-      return '<a class="cag" href="' + esc(lien) + '">'
-        + '<div class="vis"><img class="logo" src="/logo-web.webp?v=1" alt="" width="150" height="150" loading="lazy" data-photo="/cagnottes/photos/' + esc(b.slug) + '.webp"></div>'
-        + '<div class="txt"><h2>' + esc(b.titre) + '</h2>'
+      return '<article class="cag"><h2>' + esc(b.titre) + '</h2>'
         + (b.beneficiaire ? '<span class="pour">Pour ' + esc(b.beneficiaire) + '</span>' : '')
         + (b.description ? '<p>' + esc(b.description) + '</p>' : '')
-        + '<span class="voir">Voir la cagnotte ›</span></div></a>';
+        + '<a class="part" href="' + esc(lien) + '" aria-label="Participer : ' + esc(b.titre) + '">Participer</a></article>';
     }).join('');
-    // photo de la cagnotte si elle existe, sinon on garde le logo
-    [].forEach.call(g.querySelectorAll('img[data-photo]'), function (im) {
-      var essai = new Image(), src = im.getAttribute('data-photo');
-      essai.onload = function () { im.src = src; im.className = ''; im.removeAttribute('width'); im.removeAttribute('height'); };
-      essai.onerror = function () { var jpg = src.replace(/\.webp$/, '.jpg'); if (jpg === src) return; var e2 = new Image(); e2.onload = function () { im.src = jpg; im.className = ''; im.removeAttribute('width'); im.removeAttribute('height'); }; e2.src = jpg; };
-      essai.src = src;
-    });
   }).catch(function () { vide('Les cagnottes n\'ont pas pu être chargées. Rechargez la page.'); });
 })();
 </script>
 <script src="/langue.js?v=11" defer></script>
-<script src="/club-bandeau.js?v=8" defer></script>
+<script src="/club-bandeau.js?v=9" defer></script>
 <script src="/bsd.js?v=8" defer></script>
 </body></html>

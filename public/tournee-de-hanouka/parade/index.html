@@ -84,7 +84,18 @@ li.bout{background:rgba(232,204,127,.07)}
   function decoder(s) { var i = 0, lat = 0, lon = 0, out = []; while (i < s.length) { var b, sh = 0, r = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); lat += r & 1 ? ~(r >> 1) : r >> 1; sh = 0; r = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); lon += r & 1 ? ~(r >> 1) : r >> 1; out.push([lat / 1e5, lon / 1e5]); } return out; }
   var $ = function (q) { return document.querySelector(q); }, CLE = 'tournee-hanouka-2026-v3';
   var soir = '2026-12-05';   // la parade : samedi 5 décembre, 2e soir, après la sortie de Chabbat
-  var carte = L.map('carte', { zoomControl: true, attributionControl: true }).setView([48.885, 2.345], 13);
+
+  // un repère à moitié sorti de la carte est masqué (il revient dès qu'on déplace la carte vers lui) : jamais de pastille coupée au bord
+  function bordsCarte(m) {
+    var box = m.getContainer().getBoundingClientRect();
+    [].forEach.call(m.getContainer().querySelectorAll('.leaflet-marker-icon'), function (el) {
+      var r = el.getBoundingClientRect(), dedans = r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+      el.style.visibility = dedans ? '' : 'hidden';
+    });
+  }
+  function surveillerBords(m) { var prevu = false, go = function () { if (prevu) return; prevu = true; requestAnimationFrame(function () { prevu = false; bordsCarte(m); }); }; m.on('move moveend zoomend viewreset layeradd resize', go); setInterval(function () { bordsCarte(m); }, 1000); go(); }
+  var carte = L.map('carte', { zoomControl: true, attributionControl: true, renderer: L.svg({ padding: 0 }) }).setView([48.885, 2.345], 13);
+  surveillerBords(carte);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'tuiles-nuit', attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs d\'OpenStreetMap</a>' }).addTo(carte);
   var calque = L.layerGroup().addTo(carte), direct = L.layerGroup().addTo(carte), BORNES = null, PARC = null, PASSE = {}, ICI = null, guide = null;
   // --- GPS : tout le parcours d'un coup. Waze n'accepte qu'UNE destination par lien (pas d'étapes) : on donne le parcours complet à

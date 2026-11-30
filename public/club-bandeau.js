@@ -18,7 +18,8 @@ css.textContent=
 document.head.appendChild(css);
 var b=document.createElement('a');b.id='clband';b.href=LINK;
 b.innerHTML='<span class="h" lang="he" dir="rtl">יח</span><span class="t">Club ’Haï</span><span class="c"><b>18 €</b> par mois</span><u>Rejoindre</u>';
-function fit(){var h=document.getElementById('hnband'),n=document.querySelector('.sec-nav'),hh=h?h.offsetHeight:0;b.style.top=hh+'px';if(n&&n.style)n.style.top=(hh+b.offsetHeight)+'px'}
+/* hauteurs réelles (au dixième de pixel près, zoom de Safari compris) et 1 px de recouvrement : jamais de fin trait clair entre les barres et le menu */
+function fit(){var h=document.getElementById('hnband'),n=document.querySelector('.sec-nav'),hh=h?h.getBoundingClientRect().height:0,bh=b.getBoundingClientRect().height;b.style.top=(hh?Math.max(0,hh-1):0)+'px';if(n&&n.style)n.style.top=Math.max(0,hh+bh-(hh?2:1))+'px'}
 window.clFit=fit;
 /* le bouton central de la ronde des raccourcis (accueil) mène aussi au club : même lien, y compris en aperçu local */
 function centre(){var c=document.querySelector('.orbc[data-club]');if(c)c.href=LINK}
