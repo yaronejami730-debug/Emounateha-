@@ -37,8 +37,12 @@ function construire({ numero, c, prelevements, regul = false }) {
     return `<div style="border:1px solid ${G.TRAIT};border-radius:8px;padding:10px 12px;margin:0 0 10px;background:#fff">
       <div style="font-size:14px;font-weight:bold;color:${G.ENCRE};margin:0 0 6px">Virement du ${esc(jourT(l.arrivee))} — ${eur(l.montantVire)} reçus par l'association<br><span style="font-weight:normal;font-size:11px;color:${G.GRIS}">Référence Stripe ${esc(l.id)}</span></div>
       <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">
-      ${baseDons ? lig('Dons généraux : montant net (après frais Stripe)', eur(baseDons)) + lig('Commission 7 % sur ce montant', eur(comDons)) : ''}
-      ${l.netBesoin ? lig('Cagnottes « Besoins » : dons reçus', eur(l.brutBesoin)) + lig('… encaissés après frais Stripe', eur(l.netBesoin)) + lig('… reversés au bénéficiaire (88 % du don)', '− ' + eur(l.personneBesoin)) + lig('… reste', eur(solde)) + lig('Frais de collecte : moitié de ce reste', eur(l.comBesoin)) : ''}
+      ${baseDons ? `<tr><td colspan="2" style="padding:6px 0 4px;font-size:13px;font-weight:bold;color:${G.ENCRE}">Dons généraux</td></tr>` + lig('Montant net reçu (après frais Stripe)', eur(baseDons)) + lig('Commission 7 % sur ce montant', eur(comDons)) : ''}
+      ${l.netBesoin ? `<tr><td colspan="2" style="padding:10px 0 4px;font-size:13px;font-weight:bold;color:${G.ENCRE}">Cagnottes « Besoins »</td></tr><tr><td colspan="2" style="padding:0 0 6px;font-size:12px;color:${G.GRIS};line-height:1.5">Sur chaque don à une cagnotte : 88 % vont à la personne aidée, Stripe garde ses frais, et ce qui reste est partagé en deux — une moitié pour l'association, une moitié pour le prestataire.</td></tr>` +
+        lig('Dons reçus pour les cagnottes', eur(l.brutBesoin)) + lig('Pour la personne aidée (88 % des dons)', '− ' + eur(l.personneBesoin)) + lig('Frais bancaires gardés par Stripe', '− ' + eur(l.brutBesoin - l.netBesoin)) + lig('Reste à partager', eur(solde), true) +
+        lig('→ moitié pour l\'association', eur(solde - l.comBesoin)) + lig('→ moitié pour le prestataire (frais de collecte)', eur(l.comBesoin)) +
+        `<tr><td colspan="2" style="padding:0 0 6px;font-size:11px;color:${G.GRIS}">Calcul fait don par don ; la moitié du prestataire est arrondie au centime inférieur, le centime restant va à l'association.</td></tr>` : ''}
+      ${baseDons && l.netBesoin ? lig('Commission sur les dons généraux (ci-dessus)', eur(comDons)) + lig('Frais de collecte des cagnottes (ci-dessus)', eur(l.comBesoin)) : ''}
       <tr><td colspan="2" style="border-top:2px solid ${G.TEAL};padding:0"></td></tr>
       ${lig('Commission de ce virement', eur(l.commission), true)}
       </table></div>`;
