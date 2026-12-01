@@ -687,6 +687,8 @@
     for (var i = 0; i < A.length - 1; i++) {
       var a = A[i], b = A[i + 1], lim = a.departPrevu != null ? Math.max(a.departPrevu, a.departAuPlusTot) : a.departAuPlusTot, at = Math.max(a.heure, lim - 5);
       R.push({ id: 'repartir-' + a.id, at: isoParis(at), titre: (lim - at >= 5 ? 'Dans 5 min : ' : '') + 'on repart vers ' + nom(b), corps: 'Allumage à ' + H(b.heure) + ' (' + (a.versSuivant != null ? a.versSuivant + ' min de route' : 'route') + '). Repartir de ' + nom(a) + ' à ' + H(lim) + ' pour arriver vers ' + H(b.arriveePrevue) + '.' });
+      // à l'heure exacte du départ : « C'est l'heure, on part » (en plus du rappel 5 min avant), seulement si ce n'est pas la même minute
+      if (lim - at >= 2) R.push({ id: 'depart-' + a.id, at: isoParis(lim), titre: 'C\'est l\'heure : on part vers ' + nom(b), corps: 'Départ maintenant pour arriver à l\'heure. Allumage à ' + H(b.heure) + (a.versSuivant != null ? ' (' + a.versSuivant + ' min de route)' : '') + '.' });
     }
     var z = A[A.length - 1];
     R.push({ id: 'retour', at: isoParis(z.departAuPlusTot), titre: 'Fin de la tournée', corps: 'Retour au ' + finActuelle().nom + (ev.retour != null ? ', arrivée vers ' + H(ev.retour) : '') + '. Hanouka saméa\'h !' });

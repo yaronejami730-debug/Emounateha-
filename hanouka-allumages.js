@@ -76,6 +76,13 @@ create table if not exists public.allumages_rappels (
   maj timestamptz not null default now()
 );
 alter table public.allumages_rappels enable row level security;
+-- 1er déc 2026 : un téléphone garde les rappels de CHAQUE soir (clé téléphone + soir), changer d'onglet n'efface plus les rappels d'un autre soir
+do $$ begin
+  if exists (select 1 from pg_constraint where conrelid = 'public.allumages_rappels'::regclass and contype = 'p' and array_length(conkey, 1) = 1) then
+    alter table public.allumages_rappels drop constraint allumages_rappels_pkey;
+    alter table public.allumages_rappels add primary key (endpoint, soir);
+  end if;
+end $$;
 -- suivi du soir : le chauffeur (un seul, désigné par un lien qui porte sa clé), sa position, les étapes atteintes, la fin de la tournée
 create table if not exists public.allumages_suivi (
   soir date not null,
@@ -196,8 +203,23 @@ async function veille(pool, parisDay, parisHour) {
 // --- envoi des rappels (tâche de chaque minute). Avant l'heure de départ du chauffeur, sa durée de trajet est recalculée avec le trafic du moment
 //     depuis sa dernière position connue (toutes les 5 min, dans les 2 h qui précèdent la prise en charge).
 let webpush = null;
+// Hors des soirs de Hanouka (5 → 11 déc, le 11 pour finir la nuit du 10), la tâche de chaque minute ne fait rien pour la tournée :
+// aucune lecture de la base. Seule exception : une répétition générale lancée depuis l'ordinateur (valable 30 min, vérifiée au plus toutes les 2 min).
+const HANOUKA_DU = '2026-12-05', HANOUKA_AU = '2026-12-11';
+let repet = { lu: 0, jusqua: 0 };
+async function actif(pool) {
+  const j = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  if (j >= HANOUKA_DU && j <= HANOUKA_AU) return true;
+  if (!process.env.VERCEL && process.env.TOURNEE_TOUJOURS) return true;   // tests locaux seulement (jamais sur Vercel)
+  if (Date.now() < repet.jusqua) return true;
+  if (Date.now() - repet.lu < 120000) return false;
+  repet.lu = Date.now();
+  try { const v = (await pool.query("select valeur from public.allumages_meta where cle = 'repetition'")).rows[0]; repet.jusqua = v ? +v.valeur || 0 : 0; } catch (e) { repet.jusqua = 0; }
+  return Date.now() < repet.jusqua;
+}
 async function envoyerRappels(pool, envVar) {
   const pub = envVar('VAPID_PUBLIC'), priv = envVar('VAPID_PRIVATE'); if (!pub || !priv) return null;
+  if (!(await actif(pool))) return null;
   await preparer(pool);
   if (!webpush) { webpush = require('web-push'); }
   webpush.setVapidDetails('mailto:' + (envVar('VAPID_CONTACT') || 'contact@emounateha.fr'), pub, priv);
@@ -219,7 +241,7 @@ async function envoyerRappels(pool, envVar) {
       const sv = suivis.find(z => (typeof z.soir === 'string' ? z.soir.slice(0, 10) : new Date(z.soir.getTime() - z.soir.getTimezoneOffset() * 60000).toISOString().slice(0, 10)) === soirX);
       if (sv && sv.annoncer && !(x.envoyes || []).includes('fin-tournee')) {
         try { await webpush.sendNotification(x.abonnement, JSON.stringify({ titre: 'Tournée terminée ✓', corps: 'Bien arrivés. Hanouka saméa\'h !', tag: 'fin-tournee', url: '/tournee-de-hanouka/?soir=' + soirX }), { TTL: 3600 }); envoyes++; } catch (e) {}
-        await pool.query('update public.allumages_rappels set envoyes = envoyes || \'["fin-tournee"]\'::jsonb where endpoint = $1', [x.endpoint]);
+        await pool.query('update public.allumages_rappels set envoyes = envoyes || \'["fin-tournee"]\'::jsonb where endpoint = $1 and soir = $2', [x.endpoint, x.soir]);
       }
       continue;
     }
@@ -246,7 +268,7 @@ async function envoyerRappels(pool, envVar) {
         console.error('[tournée] notification', e.statusCode || e.message);
       }
     }
-    if (modif) await pool.query('update public.allumages_rappels set rappels = $2, envoyes = $3 where endpoint = $1', [x.endpoint, JSON.stringify(rap), JSON.stringify([...deja])]);
+    if (modif) await pool.query('update public.allumages_rappels set rappels = $2, envoyes = $3 where endpoint = $1 and soir = $4', [x.endpoint, JSON.stringify(rap), JSON.stringify([...deja]), x.soir]);
   }
   return { abonnes: r.length, envoyes };
 }
@@ -324,6 +346,29 @@ async function publiques(req, res, url, { pool, send, authorized, envVar }) {
   }
   // notification d'essai à TOUS les téléphones abonnés, déclenchée depuis l'ordinateur de Yarone (1er déc 2026).
   // Protégée par la clé privée des notifications (connue seulement de Vercel et de son ordinateur) : en-tête x-essai = sha256("essai-tous:" + VAPID_PRIVATE).
+  // RÉPÉTITION GÉNÉRALE (même protection) : programme sur chaque téléphone abonné 6 rappels de 2 en 2 minutes, envoyés par la VRAIE tâche
+  // de chaque minute, comme pendant une tournée. Enregistrés pour le soir d'aujourd'hui ; la répétition reste active 30 min.
+  if (p === '/api/allumages/rappels/repetition' && req.method === 'POST') {
+    if (tropDeDemandes(ip, 3)) return json(429, { error: 'Trop d\'essais, réessayez dans une minute' });
+    const priv = envVar('VAPID_PRIVATE'); if (!priv || !envVar('VAPID_PUBLIC')) return json(503, { error: 'Notifications pas encore configurées sur le serveur' });
+    const attendu = crypto.createHash('sha256').update('essai-tous:' + priv).digest(), recu = Buffer.from(String(req.headers['x-essai'] || ''), 'hex');
+    if (recu.length !== attendu.length || !crypto.timingSafeEqual(recu, attendu)) return json(403, { error: 'refusé' });
+    await preparer(pool);
+    const t0 = Date.now(), at = m => new Date(t0 + m * 60000).toISOString(), auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    const rap = [
+      { id: 'rep-1', at: at(2), titre: 'Répétition · Prise en charge dans 30 minutes', corps: 'Au 141 avenue Jean-Jaurès. Premier allumage : Porte de la Villette.' },
+      { id: 'rep-2', at: at(4), titre: 'Répétition · C\'est parti : Porte de la Villette', corps: 'Allumage à l\'heure prévue (12 min de route). 5 allumages ce soir.' },
+      { id: 'rep-3', at: at(6), titre: 'Répétition · Dans 5 min : on repart vers Place des Fêtes', corps: 'Allumage suivant (9 min de route).' },
+      { id: 'rep-4', at: at(8), titre: 'Répétition · C\'est l\'heure : on part vers Place des Fêtes', corps: 'Départ maintenant pour arriver à l\'heure.' },
+      { id: 'rep-5', at: at(10), titre: 'Répétition · Fin de la tournée', corps: 'Retour au 141 avenue Jean-Jaurès. Hanouka saméa\'h !' },
+    ].map(x => Object.assign(x, { type: '', arrivee: null, dest: null }));
+    const tels = (await pool.query('select distinct on (endpoint) endpoint, abonnement from public.allumages_rappels order by endpoint, maj desc')).rows;
+    for (const x of tels) await pool.query(`insert into public.allumages_rappels (endpoint, abonnement, soir, rappels, envoyes) values ($1, $2, $3, $4, '[]')
+      on conflict (endpoint, soir) do update set rappels = excluded.rappels, envoyes = '[]'::jsonb, maj = now()`, [x.endpoint, x.abonnement, auj, JSON.stringify(rap)]);
+    const fin = t0 + 30 * 60000; repet = { lu: Date.now(), jusqua: fin };
+    await pool.query("insert into public.allumages_meta (cle, valeur) values ('repetition', $1) on conflict (cle) do update set valeur = excluded.valeur", [String(fin)]);
+    return json(200, { telephones: tels.length, rappels: rap.map(x => x.at.slice(11, 16) + ' UTC · ' + x.titre) });
+  }
   if (p === '/api/allumages/rappels/essai-tous' && req.method === 'POST') {
     if (tropDeDemandes(ip, 3)) return json(429, { error: 'Trop d\'essais, réessayez dans une minute' });
     const pub = envVar('VAPID_PUBLIC'), priv = envVar('VAPID_PRIVATE'); if (!pub || !priv) return json(503, { error: 'Notifications pas encore configurées sur le serveur' });
@@ -332,7 +377,7 @@ async function publiques(req, res, url, { pool, send, authorized, envVar }) {
     await preparer(pool);
     if (!webpush) webpush = require('web-push');
     webpush.setVapidDetails('mailto:' + (envVar('VAPID_CONTACT') || 'contact@emounateha.fr'), pub, priv);
-    const rows = (await pool.query('select endpoint, abonnement from public.allumages_rappels')).rows, envois = [];
+    const rows = (await pool.query('select distinct on (endpoint) endpoint, abonnement from public.allumages_rappels order by endpoint, maj desc')).rows, envois = [];
     for (const x of rows) {
       const ab = typeof x.abonnement === 'string' ? JSON.parse(x.abonnement) : x.abonnement;
       try {
@@ -365,15 +410,15 @@ async function publiques(req, res, url, { pool, send, authorized, envVar }) {
     const ab = b.abonnement || {}, ep = String(ab.endpoint || '');
     if (!pushOk(ep) || ep.length > 1000 || !ab.keys || !ab.keys.p256dh || !ab.keys.auth) return json(400, { error: 'abonnement invalide' });
     await preparer(pool);
-    if (req.method === 'DELETE') { await pool.query('delete from public.allumages_rappels where endpoint = $1', [ep]); return json(200, { ok: true }); }
+    if (req.method === 'DELETE') { if (SOIR.test(String(b.soir || ''))) await pool.query('delete from public.allumages_rappels where endpoint = $1 and soir = $2', [ep, b.soir]); else await pool.query('delete from public.allumages_rappels where endpoint = $1', [ep]); return json(200, { ok: true }); }
     const soir = String(b.soir || ''); if (!SOIR.test(soir)) return json(400, { error: 'soir invalide' });
     const rap = (Array.isArray(b.rappels) ? b.rappels : []).slice(0, 60).map(x => ({ id: texte(x.id, 60), at: new Date(x.at).toISOString(), titre: texte(x.titre, 120), corps: texte(x.corps, 300), type: x.type === 'partir' ? 'partir' : '', arrivee: x.arrivee ? new Date(x.arrivee).toISOString() : null, dest: /^(jaures|crimee|jaures180)$/.test(x.dest) ? x.dest : null, avance: Math.max(0, Math.min(60, +x.avance || 0)), auPlusTot: x.auPlusTot && !isNaN(Date.parse(x.auPlusTot)) ? new Date(x.auPlusTot).toISOString() : null }))
       .filter(x => !isNaN(Date.parse(x.at)));
     const pos = b.position && isFinite(b.position.lat) && isFinite(b.position.lon) ? { lat: +b.position.lat, lon: +b.position.lon, t: new Date().toISOString() } : null;
     const abonnement = { endpoint: ep, keys: { p256dh: texte(ab.keys.p256dh, 200), auth: texte(ab.keys.auth, 100) } };
     await pool.query(`insert into public.allumages_rappels (endpoint, abonnement, soir, rappels, position) values ($1, $2, $3, $4, $5)
-      on conflict (endpoint) do update set abonnement = excluded.abonnement, soir = excluded.soir, rappels = excluded.rappels, position = coalesce(excluded.position, allumages_rappels.position), maj = now(),
-        envoyes = case when allumages_rappels.soir = excluded.soir then allumages_rappels.envoyes else '[]'::jsonb end`, [ep, abonnement, soir, JSON.stringify(rap), pos]);
+      on conflict (endpoint, soir) do update set abonnement = excluded.abonnement, rappels = excluded.rappels, position = coalesce(excluded.position, allumages_rappels.position), maj = now()`, [ep, abonnement, soir, JSON.stringify(rap), pos]);
+    await pool.query('update public.allumages_rappels set abonnement = $2 where endpoint = $1', [ep, abonnement]);   // mêmes clés du téléphone pour tous ses soirs
     return json(200, { ok: true, rappels: rap.length });
   }
   if (p === '/api/allumages/recalcul' && req.method === 'POST') {   // tâche planifiée (CRON_SECRET) ; un admin connecté peut aussi le lancer

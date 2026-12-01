@@ -1,7 +1,7 @@
 /* Tournée de Hanouka — service de l'application installée : notifications (heure de départ, repartir, retour) et page disponible même avec un mauvais réseau. */
 'use strict';
-var CACHE = 'tournee-hanouka-v19';
-var COQUILLE = ['/tournee-de-hanouka/', '/tournee-de-hanouka/tournee.css?v=14', '/tournee-de-hanouka/tournee.js?v=24', '/tournee-de-hanouka/circuit.js?v=12', '/tournee-de-hanouka/vendor/leaflet.js', '/tournee-de-hanouka/vendor/leaflet.css', '/tournee-de-hanouka/vendor/leaflet.markercluster.js', '/tournee-de-hanouka/vendor/MarkerCluster.css', '/hanouka/film.jpg', '/ecriture.css?v=21'];
+var CACHE = 'tournee-hanouka-v20';
+var COQUILLE = ['/tournee-de-hanouka/', '/tournee-de-hanouka/tournee.css?v=14', '/tournee-de-hanouka/tournee.js?v=25', '/tournee-de-hanouka/circuit.js?v=12', '/tournee-de-hanouka/vendor/leaflet.js', '/tournee-de-hanouka/vendor/leaflet.css', '/tournee-de-hanouka/vendor/leaflet.markercluster.js', '/tournee-de-hanouka/vendor/MarkerCluster.css', '/hanouka/film.jpg', '/ecriture.css?v=21'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(COQUILLE).catch(function () {}); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== CACHE; }).map(function (x) { return caches.delete(x); })); }).then(function () { return self.clients.claim(); })); });
 // réseau d'abord (toujours la dernière version), la copie gardée seulement si le réseau ne répond pas ; jamais les API ni les tuiles de carte
