@@ -123,10 +123,30 @@ const CLE = 'cle-essai', P = { du: '2026-12-07', au: '2026-12-13' }, APRES = H('
     x = await A.regulariser({ stripe: asso, stripe2: S8, clientStripe: 'cus', C: C8, mode: 'brouillon', cle: CLE, f: fauxAbby().f, maintenant: H('2026-12-02', '10:00') });
     ok(x.ok === false && /moins prélevé/.test(x.raison) && !S8.remboursements.length, 'si le dû dépassait le prélevé : rien, à voir avec Yarone', x); }
 
+  T('Annexe : relevé des prélèvements envoyé avec chaque facture (aperçu au prestataire en brouillon, puis à l\'association avec la facture)');
+  { const S9 = fauxStripe({ paiements: [{ ...paiement('pi_A', '2026-12-08', { dons: 1338, cagnottes: 350, baseDons: 19114, cagBrut: 7000, cagNet: 6870, cag88: 6160 }), metadata: { ...paiement('pi_A', '2026-12-08', { dons: 1338, cagnottes: 350, baseDons: 19114, cagBrut: 7000, cagNet: 6870, cag88: 6160 }).metadata, v0: 'po_1,po_2' } }] }), A9 = fauxAbby(), envois = [];
+    let panne = false; const annexe = async x => { if (panne) throw new Error('mail en panne'); envois.push({ apercu: x.apercu, numero: x.numero, virements: x.liste[0].virements.join(), total: x.c.total }); };
+    await A.facturer({ stripe2: S9, clientStripe: 'cus', periode: P, mode: 'brouillon', cle: CLE, f: A9.f, maintenant: APRES, annexe });
+    ok(envois.length === 1 && envois[0].apercu === true && envois[0].numero === null && envois[0].virements === 'po_1,po_2', 'brouillon : aperçu de l\'annexe au prestataire seulement (virements du prélèvement relus)', envois);
+    await A.facturer({ stripe2: S9, clientStripe: 'cus', periode: P, mode: 'brouillon', cle: CLE, f: A9.f, maintenant: APRES, annexe }); ok(envois.length === 1, 'pas d\'aperçu en double');
+    panne = true; let x = await A.facturer({ stripe2: S9, clientStripe: 'cus', periode: P, mode: 'envoi', cle: CLE, emailAsso: 'a@b.fr', f: A9.f, maintenant: APRES, annexe });
+    ok(x.ok === false && /annexe NON envoyée/.test(x.raison) && x.numero, 'envoi : facture partie, annexe en panne → signalé (alerte), nouvel essai ensuite', x);
+    panne = false; const nA = A9.appels.length; x = await A.facturer({ stripe2: S9, clientStripe: 'cus', periode: P, mode: 'envoi', cle: CLE, emailAsso: 'a@b.fr', f: A9.f, maintenant: APRES, annexe });
+    ok(x.etat === 'annexe' && envois.length === 2 && envois[1].apercu === false && envois[1].numero === x.numero && A9.appels.length === nA, 'passage suivant : SEULEMENT l\'annexe part (la facture n\'est pas renvoyée)', x);
+    x = await A.facturer({ stripe2: S9, clientStripe: 'cus', periode: P, mode: 'envoi', cle: CLE, emailAsso: 'a@b.fr', f: A9.f, maintenant: APRES, annexe }); ok(!x.fait && envois.length === 2, 'ensuite : plus rien (jamais deux annexes)'); }
+  { const AN = require(path.join(ROOT, 'annexe-facture.js'));
+    const l1 = { id: 'po_1', arrivee: ts('2026-12-07'), montantVire: 19114 + 6870, net: 19114 + 6870, netBesoin: 6870, comBesoin: 350, brutBesoin: 7000, personneBesoin: 6160, commission: 1338 + 350, detail: [{ t: ts('2026-12-04'), genre: 'Don', libelle: 'Colis de Chabbat', cagnotte: '', recu: 'R-1', brut: 20000, frais: 886, net: 19114 }, { t: ts('2026-12-05'), genre: 'Don', libelle: 'Don — Besoin : Famille X', cagnotte: 'Famille X', recu: 'R-2', brut: 7000, frais: 130, net: 6870 }] };
+    const cA = A.contenu(P, [L[0]]), m = AN.construire({ numero: 'FAC-2026-0031', c: cA, prelevements: [{ id: 'pi_A', payeLe: '2026-12-08', montant: 1688, virements: [l1] }] });
+    ok(m.controle && /Annexe à la facture n° FAC-2026-0031/.test(m.subject) && /pi_A/.test(m.html) && /Cagnotte « Famille X »/.test(m.html) && /R-2/.test(m.csv) && /16,88/.test(m.csv), 'annexe : prélèvement pi_…, virement, calcul, chaque don (reçu, cagnotte), CSV ; contrôle au centime OK', m.text);
+    ok(/YARONE JAMI EI — YJ SOLUTION/.test(m.html) && !/logo-asso/.test(m.html) && /ne détient aucun fonds/.test(m.html), 'document du prestataire (pas le logo de l\'association), « ne détient aucun fonds »');
+    const faux = AN.construire({ numero: 'X', c: cA, prelevements: [{ id: 'pi_A', payeLe: '2026-12-08', montant: 1688, virements: [{ ...l1, commission: 1700 }] }] });
+    ok(!faux.controle && /ÉCHEC/.test(faux.html), 'commissions ≠ prélevé : contrôle en échec (la route n\'envoie rien)'); }
+
   T('Branchement');
   const com = fs.readFileSync(path.join(ROOT, 'commission.js'), 'utf8'), st = fs.readFileSync(path.join(ROOT, 'store.js'), 'utf8'), site = fs.readFileSync(path.join(ROOT, '..', 'server.js'), 'utf8');
   ok(/base_dons:/.test(com) && /cag_brut: S\('brutBesoin'\)/.test(com) && /cag_88: S\('personneBesoin'\)/.test(com) && /paymentIntents\.create\(/.test(com) && !/invoices\.create\(|invoiceItems\.create\(/.test(com), 'chaque prélèvement est un simple paiement qui enregistre parts ET bases (aucune facture Stripe)');
   ok(/const deduit = 0;/.test(com) && !/await tropPercu\(/.test(com), 'plus aucune déduction sur un prélèvement');
+  ok(/annexe-facture'\)\.construire/.test(com) && /ABBY\.facturer\(\{ stripe2, clientStripe: CLIENT, periode, emailAsso, annexe \}\)/.test(com) && /\[emailAsso, moi\]/.test(com), 'route : annexe envoyée à l\'association avec copie au prestataire');
   ok(/ABBY\.regulariser\(/.test(com) && /ABBY\.periodes\(Date\.now\(\)\)/.test(com) && /Facture Abby bloquée/.test(com), 'route : régularisation de novembre, périodes coupées au mois, alerte si bloquée');
   ok(/admin\\\/abby\\\/facturer/.test(st) && !/save\(d\)/.test(com.slice(com.indexOf("'/api/admin/abby/facturer'"), com.indexOf("'/api/admin/commission/envoyer'"))), 'la facturation Abby ne bloque ni n\'écrit la base des dons');
   ok(/await factureAbby\(\);/.test(site) && /parisHour\(\) \+ ' r3'/.test(site), 'serveur du site : un passage par heure à partir de 10 h');

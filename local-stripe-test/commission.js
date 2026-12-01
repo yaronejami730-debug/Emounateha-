@@ -452,9 +452,26 @@ function monter(app, { stripe, adminOk, mailer, load, save, pdfTampon, stripe2 =
     try {
       if (!stripe2) return res.json({ ok: true, fait: false, raison: 'STRIPE_COMMISSION_KEY absente : aucune facture Abby' });
       const ABBY = require('./abby'), ASSO = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'asso.config.json'), 'utf8'));
-      const emailAsso = process.env.ABBY_EMAIL_ASSO || ASSO.email, out = [];
-      out.push({ periode: ABBY.NOVEMBRE, regularisation: true, ...(await ABBY.regulariser({ stripe, stripe2, clientStripe: CLIENT, recus: (load().receipts) || {}, emailAsso }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
-      for (const periode of ABBY.periodes(Date.now())) out.push({ periode, ...(await ABBY.facturer({ stripe2, clientStripe: CLIENT, periode, emailAsso }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
+      const emailAsso = process.env.ABBY_EMAIL_ASSO || ASSO.email, out = [], recus = (load().receipts) || {}, moi = String(process.env.COMMISSION_EMAIL || '').trim();
+      // annexe de chaque facture : relevé des prélèvements (annexe-facture.js), PDF + CSV, à l'association avec copie au prestataire ;
+      // en aperçu (brouillon), au prestataire seulement. Contrôle au centime raté : rien n'est envoyé.
+      const annexe = async ({ c, numero, liste, apercu }) => {
+        const P = [];
+        for (const x of liste) {
+          const V = [];
+          for (const id of x.virements || []) { const p = await stripe.payouts.retrieve(id), mv = []; for await (const m of stripe.balanceTransactions.list({ payout: id, limit: 100, expand: ['data.source'] })) mv.push(m); V.push(ligneVirement(p, mv, TAUX, recus)); }
+          P.push({ id: x.id, payeLe: x.payeLe, montant: x.montant, virements: V });
+        }
+        const m = require('./annexe-facture').construire({ numero, c, prelevements: P });
+        if (!m.controle) throw new Error('annexe : contrôle au centime en échec (commissions ' + m.calcule + ', prélevé ' + m.preleve + ', facture ' + c.total + ')');
+        const pj = await piecesJointes(m, pdfTampon), dest = apercu ? [moi] : [emailAsso, moi];
+        for (const to of dest.filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x))) {
+          const env = await mailer.send({ to, toName: to === emailAsso ? 'Association Émounatéha' : 'Prestataire technique', subject: (apercu ? '[APERÇU — non envoyé à l\'association] ' : '') + m.subject, html: m.html, text: m.text, attachments: pj });
+          if (!(env && env.sent) && to === emailAsso) throw new Error('annexe non envoyée à l\'association' + (env && env.reason ? ' (' + env.reason + ')' : ''));
+        }
+      };
+      out.push({ periode: ABBY.NOVEMBRE, regularisation: true, ...(await ABBY.regulariser({ stripe, stripe2, clientStripe: CLIENT, recus, emailAsso, annexe }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
+      for (const periode of ABBY.periodes(Date.now())) out.push({ periode, ...(await ABBY.facturer({ stripe2, clientStripe: CLIENT, periode, emailAsso, annexe }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
       const ko = out.filter(x => x.ok === false), to = String(process.env.COMMISSION_EMAIL || '').trim();
       if (ko.length && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
         // pas d'écriture dans le fichier des dons ici (route hors verrou) : au plus une alerte au passage de 10 h et une à celui de 21 h

@@ -53,7 +53,8 @@ async function payees(stripe2, client, du, au) {
     const m = pi.metadata || {}; if (m.commission !== '1' || pi.status !== 'succeeded') continue;
     const ch = pi.latest_charge && typeof pi.latest_charge === 'object' ? pi.latest_charge : null, j = pj((ch && ch.created) || pi.created), montant = pi.amount_received || pi.amount;
     if (j < du || j > au || !(montant > 0)) continue;
-    out.push({ id: pi.id, paiement: true, numero: pi.id, payeLe: j, montant, ...partager({ id: pi.id, number: pi.id, metadata: m, amount_paid: montant }), abby: m.abby || '', abbyEtat: m.abby_etat || '', abbyNumero: m.abby_numero || '' });
+    const virements = []; for (const [k, v] of Object.entries(m)) if (/^v\d+$/.test(k)) String(v).split(',').forEach(y => y && virements.push(y));
+    out.push({ id: pi.id, paiement: true, numero: pi.id, payeLe: j, montant, virements, ...partager({ id: pi.id, number: pi.id, metadata: m, amount_paid: montant }), abby: m.abby || '', abbyEtat: m.abby_etat || '', abbyNumero: m.abby_numero || '', abbyAnnexe: m.abby_annexe || '' });
   }
   return out.sort((a, b) => a.payeLe.localeCompare(b.payeLe) || String(a.numero).localeCompare(String(b.numero)));
 }
@@ -148,7 +149,8 @@ async function finaliser(a, id, c, envoyer, emailAsso) {
 }
 
 // Facture d'une période. Jamais deux fois : l'état est noté SUR les paiements Stripe (métadonnées abby, abby_etat, abby_numero).
-async function facturer({ stripe2, clientStripe, periode, mode = process.env.ABBY_FACTURES || 'brouillon', cle = process.env.ABBY_API_KEY, emailAsso, f = fetch, maintenant = Date.now() }) {
+// annexe (facultatif) : async ({ c, numero, liste, apercu }) → envoie le relevé des prélèvements (annexe-facture.js) ; apercu = au prestataire seulement
+async function facturer({ stripe2, clientStripe, periode, mode = process.env.ABBY_FACTURES || 'brouillon', cle = process.env.ABBY_API_KEY, emailAsso, f = fetch, maintenant = Date.now(), annexe = null }) {
   if (!cle) return { ok: true, fait: false, raison: 'ABBY_API_KEY absente : aucune facture Abby' };
   if (!['brouillon', 'envoi'].includes(mode)) return { ok: true, fait: false, raison: 'ABBY_FACTURES = « ' + mode + ' » : aucune facture Abby' };
   const auj = parisJour(maintenant);
@@ -160,17 +162,24 @@ async function facturer({ stripe2, clientStripe, periode, mode = process.env.ABB
   if (ids.length > 1) return { ok: false, fait: false, raison: 'prélèvements de la période rattachés à plusieurs factures Abby (' + ids.length + ') : à vérifier à la main' };
   const avant = ids.length ? (() => { const x = liste.find(y => y.abby); return { id: x.abby, etat: x.abbyEtat, numero: x.abbyNumero }; })() : null;
   if (avant && liste.some(x => !x.abby)) return { ok: false, fait: false, raison: 'un prélèvement de la période n\'est pas dans la facture Abby déjà préparée : à vérifier à la main', facture: avant };
+  const noterAnnexe = async () => { for (const x of liste) await stripe2.paymentIntents.update(x.id, { metadata: { abby_annexe: 'envoyee' } }); };
+  if (avant && avant.etat === 'envoyee' && annexe && liste.some(x => x.abbyAnnexe !== 'envoyee')) {   // facture envoyée, annexe pas encore partie : seulement l'annexe
+    const c0 = contenu(periode, liste); await annexe({ c: c0, numero: avant.numero, liste, apercu: false }); await noterAnnexe();
+    return { ok: true, fait: true, etat: 'annexe', id: avant.id, numero: avant.numero };
+  }
   if (avant && (avant.etat === 'envoyee' || (avant.etat === 'brouillon' && mode === 'brouillon'))) return { ok: true, fait: false, raison: 'facture déjà ' + (avant.etat === 'envoyee' ? 'envoyée' : 'préparée') + ' pour la période du ' + periode.du, facture: avant };
   const c = contenu(periode, liste);
   if (!c.controle) return { ok: false, fait: false, raison: 'facture bloquée : ' + c.raisons.join(' ; '), contenu: c };
   const noter = async v => { for (const x of liste) await stripe2.paymentIntents.update(x.id, { metadata: { abby: v.id, abby_etat: v.etat, abby_numero: v.numero || '' } }); };
   const a = client(cle, f);
   const id = await brouillon(a, avant && avant.id, c, periode, maintenant);
-  if (!avant) await noter({ id, etat: 'brouillon' });
+  if (!avant) { await noter({ id, etat: 'brouillon' }); if (annexe) await annexe({ c, numero: null, liste, apercu: true }).catch(e => console.error('annexe (aperçu)', e.message)); }
   if (mode === 'brouillon') return { ok: true, fait: true, etat: 'brouillon', id, retard, contenu: c };
   const numero = await finaliser(a, id, c, true, emailAsso);
   await noter({ id, numero, etat: 'envoyee' });
-  return { ok: true, fait: true, etat: 'envoyee', id, numero, retard, contenu: c };
+  let annexeEnvoyee = false;
+  if (annexe) { try { await annexe({ c, numero, liste, apercu: false }); await noterAnnexe(); annexeEnvoyee = true; } catch (e) { return { ok: false, fait: true, etat: 'envoyee', id, numero, retard, raison: 'facture ' + numero + ' envoyée, mais annexe NON envoyée : ' + e.message + ' (nouvel essai au prochain passage)' }; } }
+  return { ok: true, fait: true, etat: 'envoyee', id, numero, retard, annexe: annexeEnvoyee, contenu: c };
 }
 
 // ── Régularisation de novembre 2026 (Yarone, 1er déc 2026) ──
@@ -209,13 +218,22 @@ async function prelevementsNovembre({ stripe, stripe2, clientStripe, recus, C })
   }
   return out;
 }
-async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = require('./commission'), mode = process.env.ABBY_FACTURES || 'brouillon', cle = process.env.ABBY_API_KEY, emailAsso, f = fetch, maintenant = Date.now() }) {
+async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = require('./commission'), mode = process.env.ABBY_FACTURES || 'brouillon', cle = process.env.ABBY_API_KEY, emailAsso, f = fetch, maintenant = Date.now(), annexe = null }) {
   if (!cle || !stripe || !stripe2) return { ok: true, fait: false, raison: 'clés absentes : régularisation non faite' };
   if (!['brouillon', 'envoi'].includes(mode)) return { ok: true, fait: false, raison: 'ABBY_FACTURES = « ' + mode + ' »' };
   const L = await prelevementsNovembre({ stripe, stripe2, clientStripe, recus, C });
   if (!L.length) return { ok: true, fait: false, raison: 'aucun prélèvement en novembre' };
   const etat = L[0].meta.regul_etat || '', regulId = L[0].meta.regul_abby || '';
-  if (etat === 'faite') return { ok: true, fait: false, raison: 'régularisation de novembre déjà faite', id: regulId, numero: L[0].meta.regul_numero };
+  const noter = async v => { for (const x of L) await stripe2.invoices.update(x.facture, { metadata: v }); };
+  if (etat === 'faite') {
+    if (annexe && mode === 'envoi' && L[0].meta.regul_annexe !== 'envoyee') {   // facture de régularisation envoyée, annexe pas encore partie
+      const re = L[0].meta.regul_rembourse ? await stripe2.refunds.retrieve(L[0].meta.regul_rembourse) : null;
+      const c0 = contenu(NOVEMBRE, L, re ? { montant: re.amount, sur: re.payment_intent, id: re.id, le: pj(re.created) } : null);
+      await annexe({ c: c0, numero: L[0].meta.regul_numero, liste: L, apercu: false }); await noter({ regul_annexe: 'envoyee' });
+      return { ok: true, fait: true, etat: 'annexe', id: regulId, numero: L[0].meta.regul_numero };
+    }
+    return { ok: true, fait: false, raison: 'régularisation de novembre déjà faite', id: regulId, numero: L[0].meta.regul_numero };
+  }
   const debite = L.reduce((t, x) => t + x.montant, 0), du = L.reduce((t, x) => t + x.du, 0), trop = debite - du;
   if (trop < 0) return { ok: false, fait: false, raison: 'novembre : moins prélevé (' + eur(debite) + ') que dû (' + eur(du) + ') — à voir avec Yarone, rien n\'est fait' };
   const sur = L.slice().sort((a, b) => b.montant - a.montant)[0];   // remboursé sur le plus gros paiement
@@ -223,13 +241,12 @@ async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = requ
   const a = client(cle, f);
   const ancienne = await a.appel('GET', '/v2/billing/invoice/' + ANCIENNE.id);
   const avoirFait = !!(ancienne && (ancienne.isCanceled || (ancienne.assets || []).length));
-  const noter = async v => { for (const x of L) await stripe2.invoices.update(x.facture, { metadata: v }); };
   let rembourse = trop ? { montant: trop, sur: sur.id } : null;
   if (!avoirFait) {   // étape 1 : aperçu (brouillon Abby), rien d'autre
     const c = contenu(NOVEMBRE, L, rembourse);
     if (!c.controle) return { ok: false, fait: false, raison: 'régularisation bloquée : ' + c.raisons.join(' ; '), contenu: c };
     const id = await brouillon(a, regulId, c, NOVEMBRE, maintenant);
-    if (!regulId) await noter({ regul_abby: id, regul_etat: 'apercu' });
+    if (!regulId) { await noter({ regul_abby: id, regul_etat: 'apercu' }); if (annexe) await annexe({ c, numero: null, liste: L, apercu: true }).catch(e => console.error('annexe (aperçu)', e.message)); }
     return { ok: true, fait: true, etat: 'apercu', id, debite, du, trop, contenu: c, attente: 'avoir sur ' + ANCIENNE.numero + ' à faire dans Abby, avec l\'accord de Yarone' };
   }
   if (!regulId) return { ok: false, fait: false, raison: ANCIENNE.numero + ' est annulée mais aucun brouillon de régularisation n\'a été montré : rien n\'est fait' };
@@ -247,6 +264,7 @@ async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = requ
   await brouillon(a, regulId, c, NOVEMBRE, maintenant);
   const numero = await finaliser(a, regulId, c, mode === 'envoi', emailAsso);
   await noter({ regul_etat: 'faite', regul_numero: numero || '', abby: regulId, abby_etat: mode === 'envoi' ? 'envoyee' : 'finalisee', abby_numero: numero || '' });
+  if (annexe && mode === 'envoi') { try { await annexe({ c, numero, liste: L, apercu: false }); await noter({ regul_annexe: 'envoyee' }); } catch (e) { return { ok: false, fait: true, etat: 'faite', id: regulId, numero, raison: 'facture ' + numero + ' faite, mais annexe NON envoyée : ' + e.message }; } }
   return { ok: true, fait: true, etat: 'faite', id: regulId, numero, debite, du, trop, rembourse, contenu: c };
 }
 module.exports = { partager, payees, contenu, facturer, regulariser, prelevementsNovembre, association, centimes, periodes, enTete, piedDe, finDeMois, heureParis, SOIR, ANCIENNE, NOVEMBRE };
