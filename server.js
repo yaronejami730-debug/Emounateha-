@@ -1527,7 +1527,9 @@ async function besoinsTous(req, res) {
       const rows = (await pool.query("select slug, titre, description, case when nom_public then beneficiaire else '' end as beneficiaire from public.besoins where actif and slug <> 'club-emounateha' order by created_at desc, slug limit 200")).rows;
       // ordre : la cagnotte qui a reçu le plus de dons en premier (montant lu sur le serveur des dons, JAMAIS renvoyé à la page)
       const collecte = await Promise.all(rows.map(async b => { try { const x = await fetch(DON_URL + '/api/besoin/' + b.slug, { signal: AbortSignal.timeout(5000) }); if (x.ok) { const j = await x.json(); return Number(j.collecte) || 0; } } catch (e) {} return 0; }));
-      const ordre = rows.map((b, i) => ({ b, c: collecte[i], i })).sort((x, y) => y.c - x.c || x.i - y.i).map(x => x.b);
+      // ordre voulu par Yarone (1er déc 2026) : « Familles nombreuses » puis « Un toit adapté » en tête, les autres ensuite selon les dons reçus
+      const TETE = ['familles-nombreuses-en-difficulte', 'd82yec'], rang = slug => { const k = TETE.indexOf(slug); return k < 0 ? TETE.length : k; };
+      const ordre = rows.map((b, i) => ({ b, c: collecte[i], i })).sort((x, y) => rang(x.b.slug) - rang(y.b.slug) || y.c - x.c || x.i - y.i).map(x => x.b);
       tousCache.v = ordre.map(b => ({ slug: b.slug, titre: b.titre, beneficiaire: b.beneficiaire || '', description: b.description || '', lien: DON_URL + '/besoin/' + b.slug }));
       tousCache.at = Date.now();
     } catch (e) { console.error('[besoins tous]', e.message); }
