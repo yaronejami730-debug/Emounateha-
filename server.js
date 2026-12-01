@@ -1515,7 +1515,8 @@ async function besoinsAccueil(req, res) {
   }
   res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=300' }); res.end(JSON.stringify({ list: v }));
 }
-// public : TOUTES les cagnottes ouvertes, pour la page /cagnottes/ (bouton « Toutes les cagnottes » à côté de Club ’Haï, demande de Yarone du 1er déc 2026).
+// public : TOUTES les cagnottes ouvertes, pour la page /cagnottes/ (bouton « Toutes les cagnottes » à côté de Club ’Haï, demande de Yarone du 1er déc 2026),
+// rangées de celle qui a reçu le plus de dons à celle qui en a reçu le moins.
 // SANS AUCUN CHIFFRE (ni objectif, ni montant collecté, ni nombre de dons) : titre, texte, nom du bénéficiaire seulement s'il est saisi pour être affiché.
 // La cagnotte du Club ’Haï (abonnement) n'y figure pas : elle a son propre bouton.
 const tousCache = { at: 0, v: null };
@@ -1524,7 +1525,10 @@ async function besoinsTous(req, res) {
     try {
       await ensureBesoins();
       const rows = (await pool.query("select slug, titre, description, case when nom_public then beneficiaire else '' end as beneficiaire from public.besoins where actif and slug <> 'club-emounateha' order by created_at desc, slug limit 200")).rows;
-      tousCache.v = rows.map(b => ({ slug: b.slug, titre: b.titre, beneficiaire: b.beneficiaire || '', description: b.description || '', lien: DON_URL + '/besoin/' + b.slug }));
+      // ordre : la cagnotte qui a reçu le plus de dons en premier (montant lu sur le serveur des dons, JAMAIS renvoyé à la page)
+      const collecte = await Promise.all(rows.map(async b => { try { const x = await fetch(DON_URL + '/api/besoin/' + b.slug, { signal: AbortSignal.timeout(5000) }); if (x.ok) { const j = await x.json(); return Number(j.collecte) || 0; } } catch (e) {} return 0; }));
+      const ordre = rows.map((b, i) => ({ b, c: collecte[i], i })).sort((x, y) => y.c - x.c || x.i - y.i).map(x => x.b);
+      tousCache.v = ordre.map(b => ({ slug: b.slug, titre: b.titre, beneficiaire: b.beneficiaire || '', description: b.description || '', lien: DON_URL + '/besoin/' + b.slug }));
       tousCache.at = Date.now();
     } catch (e) { console.error('[besoins tous]', e.message); }
   }
