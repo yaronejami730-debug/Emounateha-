@@ -158,6 +158,12 @@ function ligneVirement(p, mouvements, taux = TAUX, recus = {}) {
   let detail = []; try { detail = require('./virements').lignes(mouvements, recus); } catch (e) {}   // un paiement par ligne : date, donateur, objet, don, frais, net
   return { detail, id: p.id, arrivee: p.arrival_date, montantVire: p.amount, nbDons: r.nbDons, brut: r.brut, frais: r.frais, rembourse: r.rembourse, litiges: r.litiges, net: r.net, netBesoin: r.netBesoin, comBesoin: r.comBesoin, commission: Math.round((r.net - r.netBesoin) * taux / 100) + r.comBesoin, controle: r.controle, inconnus: Object.keys(r.inconnus) };
 }
+// un paiement simple vu comme une facture pour la suite du calcul : payé, ouvert (à réessayer), en cours, ou annulé (libère ses virements)
+function depuisPaiement(pi) {
+  const st = pi.status === 'succeeded' ? 'paid' : pi.status === 'canceled' ? 'void' : pi.status === 'processing' ? 'processing' : 'open';
+  return { id: pi.id, paiement: true, status: st, created: pi.created, metadata: pi.metadata || {}, number: pi.id, amount_due: pi.amount, amount_paid: st === 'paid' ? (pi.amount_received || pi.amount) : 0 };
+}
+const raisonPaiement = pi => pi.status === 'requires_action' ? 'la banque demande une authentification : à valider par l\'association' : pi.status === 'processing' ? 'paiement en cours chez Stripe' : (pi.last_payment_error && pi.last_payment_error.message) || 'carte refusée';
 // virements déjà pris par une facture (brouillon, ouverte, payée ou abandonnée). Une facture ANNULÉE (void) libère ses virements.
 function dejaPris(factures) {
   const pris = new Set();
@@ -169,7 +175,7 @@ function metaVirements(ids) { const m = {}; let i = 0, cur = ''; for (const id o
 async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Date.now(), actif = process.env.COMMISSION_ENCAISSER === 'oui' }) {
   if (!actif) simuler = true;
   const out = { ok: true, mode: stripe2 && !simuler ? 'reel' : 'simulation', taux: TAUX, client: CLIENT };
-  let pmSeule = null;
+  let pmSeule = null, pmId = null, emailAsso = null;
   if (stripe2 && estLive(process.env.STRIPE_SECRET_KEY) !== estLive(process.env.STRIPE_COMMISSION_KEY)) return { ok: false, error: 'Les deux clés Stripe ne sont pas du même mode (test / réel) : rien n\'est fait.' };
   let factures = [];
   if (stripe2) {
@@ -177,23 +183,31 @@ async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Da
     const c = await stripe2.customers.retrieve(CLIENT, { expand: ['invoice_settings.default_payment_method', 'default_source'] });
     if (!c || c.deleted) return { ok: false, error: 'Client ' + CLIENT + ' introuvable sur le compte Stripe du prestataire.' };
     const pm = c.invoice_settings && c.invoice_settings.default_payment_method, src = c.default_source; let carte = pm && pm.card ? pm.card : src && src.object === 'card' ? src : null, nbCartes = carte ? 1 : 0;
+    emailAsso = c.email || null; pmId = pm && pm.card ? pm.id : src && src.object === 'card' ? src.id : null;
     if (!carte) {   // pas de carte « par défaut » : si le client n'a qu'UNE carte enregistrée, c'est elle ; s'il en a plusieurs, on ne choisit pas à sa place
       const L = (await stripe2.paymentMethods.list({ customer: CLIENT, type: 'card', limit: 5 })).data || []; nbCartes = L.length;
-      if (L.length === 1) { carte = L[0].card; pmSeule = L[0].id; }
+      if (L.length === 1) { carte = L[0].card; pmSeule = L[0].id; pmId = L[0].id; }
     }
     out.carte = carte ? { ok: true, marque: carte.brand, fin: carte.last4, expire: String(carte.exp_month).padStart(2, '0') + '/' + carte.exp_year, parDefaut: !pmSeule } : { ok: false, cartesEnregistrees: nbCartes };
     if (!carte && !simuler) return { ...out, ok: false, error: nbCartes ? 'Plusieurs cartes enregistrées et aucune par défaut : rien n\'est fait.' : 'Aucune carte enregistrée pour ce client : rien n\'est fait.' };
-    for await (const f of stripe2.invoices.list({ customer: CLIENT, limit: 100 })) { if (f.metadata && f.metadata.commission === '1') factures.push(f); if (factures.length > 5000) break; }
+    for await (const f of stripe2.invoices.list({ customer: CLIENT, limit: 100 })) { if (f.metadata && f.metadata.commission === '1') factures.push(f); if (factures.length > 5000) break; }   // anciennes factures Stripe (avant le 1er déc 2026)
+    for await (const pi of stripe2.paymentIntents.list({ customer: CLIENT, limit: 100 })) { if (pi.metadata && pi.metadata.commission === '1') factures.push(depuisPaiement(pi)); if (factures.length > 10000) break; }   // paiements simples (depuis)
     if (!simuler) {
       // brouillon resté d'un passage interrompu : supprimé, ses virements seront repris proprement
-      for (const f of factures.filter(x => x.status === 'draft' && maintenant - x.created * 1000 > 600000)) { await stripe2.invoices.del(f.id); f.status = 'void'; }
+      for (const f of factures.filter(x => !x.paiement && x.status === 'draft' && maintenant - x.created * 1000 > 600000)) { await stripe2.invoices.del(f.id); f.status = 'void'; }
       // facture finalisée mais pas encore payée (carte refusée la dernière fois) : nouvel essai ; tant qu'elle n'est pas réglée, on n'en crée pas d'autre
       const ouvertes = factures.filter(x => x.status === 'open'); out.reessais = [];
       for (const f of ouvertes) {
+        if (f.paiement) {   // paiement simple refusé la dernière fois : nouvel essai sur le MÊME paiement (jamais un second)
+          try { const r = await stripe2.paymentIntents.confirm(f.id, { payment_method: pmId || undefined, off_session: true }); const g = depuisPaiement(r); f.status = g.status; out.reessais.push({ facture: f.id, numero: f.id, montant: r.amount, paye: g.status === 'paid', ...(g.status === 'paid' ? {} : { raison: raisonPaiement(r) }) }); }
+          catch (e) { out.reessais.push({ facture: f.id, numero: f.id, montant: f.amount_due, paye: false, raison: e.message }); }
+          continue;
+        }
         try { const r = await stripe2.invoices.pay(f.id); f.status = r.status; out.reessais.push({ facture: f.id, numero: r.number, montant: r.amount_paid, paye: r.status === 'paid' }); }
         catch (e) { out.reessais.push({ facture: f.id, numero: f.number, montant: f.amount_due, paye: false, raison: e.message, lien: f.hosted_invoice_url }); }
       }
-      if (out.reessais.some(x => !x.paye)) return { ...out, attente: 'facture impayée : nouvel essai au prochain passage, aucune nouvelle facture d\'ici là' };
+      if (out.reessais.some(x => !x.paye)) return { ...out, attente: 'commission impayée : nouvel essai au prochain passage, aucun nouveau prélèvement d\'ici là' };
+      if (factures.some(x => x.paiement && x.status === 'processing')) return { ...out, attente: 'un prélèvement est encore en cours chez Stripe : on attend qu\'il aboutisse' };
     }
   }
   const pris = dejaPris(factures), dus = [];
@@ -214,7 +228,7 @@ async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Da
   let deduit = 0;
   if (stripe2) {
     const a = await tropPercu(stripe, factures, recus);
-    deduit = Math.min(a.reste, total); if (total - deduit > 0 && total - deduit < MINIMUM) deduit = Math.max(0, total - MINIMUM);
+    deduit = Math.min(a.reste, Math.max(0, total - MINIMUM));   // le prélèvement garde au moins 0,50 € (minimum d'un paiement par carte) ; le reste du trop-perçu est déduit des suivants
     out.avoir = { ...a, deduit, resteApres: a.reste - deduit }; out.aPayer = total - deduit;
   }
   if (!stripe2 || simuler) return out;
@@ -222,21 +236,23 @@ async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Da
   const ids = lignes.map(l => l.id), cle = 'commission-' + require('crypto').createHash('sha256').update(CLIENT + '|' + ids.join(',') + '|' + Math.floor(maintenant / 3600000)).digest('hex').slice(0, 32), tx = String(TAUX).replace('.', ',');   // clé : deux passages simultanés tombent sur la même facture ; un nouvel essai une heure plus tard repart de zéro
   const periode = lignes.length === 1 ? 'virement arrivé le ' + jourFr(lignes[0].arrivee) : lignes.length + ' virements arrivés du ' + jourFr(lignes[0].arrivee) + ' au ' + jourFr(lignes[lignes.length - 1].arrivee);
   const cagnottesTot = lignes.reduce((t, l) => t + (l.comBesoin || 0), 0);   // part « cagnottes » de la commission : relue par la facture Abby de la semaine (abby.js)
-  let inv = await stripe2.invoices.create({ customer: CLIENT, collection_method: 'charge_automatically', auto_advance: false, pending_invoice_items_behavior: 'exclude', currency: 'eur', metadata: { dons: String(total - cagnottesTot), cagnottes: String(cagnottesTot), deduit: String(deduit) }, ...(pmSeule ? { default_payment_method: pmSeule } : {}), description: `Commission de ${libTaux(TAUX, lignes.some(l => l.netBesoin))} sur les dons nets reçus — ${periode}`, metadata: { commission: '1', lot: cle, ...(deduit ? { avoir: String(deduit) } : {}), ...metaVirements(ids) } }, { idempotencyKey: cle });
+  // un SIMPLE PAIEMENT par carte sur le compte du prestataire (Yarone, 1er déc 2026) : AUCUNE facture Stripe. La seule facture est celle
+  // de la semaine, émise par Abby (abby.js), qui reprend l'identifiant de chaque paiement. Le paiement garde la liste des virements qu'il couvre.
+  const montant = total - deduit;
+  const meta = { commission: '1', lot: cle, dons: String(total - cagnottesTot), cagnottes: String(cagnottesTot), deduit: String(deduit), ...(deduit ? { avoir: String(deduit) } : {}), ...metaVirements(ids) };
+  let pi;
   try {
-    const calc = (n, nb, cb) => nb ? `dons ${eur(n - nb)} × ${tx} % + cagnottes ${eur(cb)} (moitié de ce qui reste après 88 % à la personne et frais Stripe)` : `net des dons ${eur(n)} × ${tx} %`, nbTot = lignes.reduce((a, l) => a + (l.netBesoin || 0), 0), cbTot = lignes.reduce((a, l) => a + (l.comBesoin || 0), 0);
-    const postes = lignes.length <= 12 ? lignes.map(l => ({ amount: l.commission, description: `Virement arrivé le ${jourFr(l.arrivee)} — ${calc(l.net, l.netBesoin, l.comBesoin)}`, k: l.id })) : [{ amount: total, description: `${periode} — ${calc(net, nbTot, cbTot)}`, k: 'tout' }];
-    if (deduit) postes.push({ amount: -deduit, description: `Remboursement du trop-perçu : dons des cagnottes facturés à ${tx} % jusqu'au 26/11/2026 (nouvelle règle : moitié de ce qui reste après 88 % à la personne et frais Stripe)`, k: 'avoir' });
-    for (const x of postes) await stripe2.invoiceItems.create({ customer: CLIENT, invoice: inv.id, amount: x.amount, currency: 'eur', description: x.description }, { idempotencyKey: cle + '-' + x.k });
-    inv = await stripe2.invoices.retrieve(inv.id);
-    if (inv.status === 'draft') {
-      if (inv.total !== total - deduit) throw new Error('le total de la facture (' + inv.total + ') ne correspond pas au calcul (' + (total - deduit) + ')');   // taxe ou ligne inattendue : on n'encaisse pas
-      inv = await stripe2.invoices.finalizeInvoice(inv.id, { auto_advance: false });
-    }
-  } catch (e) { try { if (inv.status === 'draft') await stripe2.invoices.del(inv.id); } catch (e2) {} throw e; }
-  out.facture = { id: inv.id, numero: inv.number, montant: inv.total, lien: inv.hosted_invoice_url };
-  try { if (inv.status !== 'paid') inv = await stripe2.invoices.pay(inv.id); out.facture.paye = inv.status === 'paid'; }
-  catch (e) { out.facture.paye = false; out.facture.raison = e.message; }   // carte refusée : la facture reste ouverte, nouvel essai au prochain passage
+    pi = await stripe2.paymentIntents.create({ amount: montant, currency: 'eur', customer: CLIENT, payment_method: pmId, off_session: true, confirm: true,
+      description: `Commission de ${libTaux(TAUX, lignes.some(l => l.netBesoin))} sur les dons nets reçus — ${periode} (facture hebdomadaire émise par Abby)`,
+      ...(emailAsso ? { receipt_email: emailAsso } : {}), metadata: meta }, { idempotencyKey: cle });
+  } catch (e) {
+    const p = e && e.raw && e.raw.payment_intent;   // carte refusée : Stripe garde le paiement (à réessayer), il porte déjà la liste des virements
+    if (!p) throw e;
+    out.facture = { id: p.id, numero: p.id, montant, paye: false, raison: e.message };
+    return out;
+  }
+  const g = depuisPaiement(pi);
+  out.facture = { id: pi.id, numero: pi.id, montant, paye: g.status === 'paid', ...(g.status === 'paid' ? {} : { raison: raisonPaiement(pi) }) };
   return out;
 }
 
@@ -294,9 +310,9 @@ function mailEncaissement(r, live) {
   const L = [];
   for (const x of reussis) L.push(`Commission : ${eur(x.montant)} — payée au nouvel essai.`);
   for (const x of rates) L.push(`Commission : ${eur(x.montant)} — carte refusée (${x.raison || 'raison inconnue'}). Nouvel essai demain.${x.lien ? ' Lien de paiement : ' + x.lien : ''}`);
-  if (f) L.push(`Commission : ${eur(f.montant)} — ${f.paye ? 'payée par carte' : 'carte refusée (' + (f.raison || 'raison inconnue') + '). Nouvel essai demain.' + (f.lien ? ' Lien de paiement : ' + f.lien : '')}`);
+  if (f) L.push(`Commission : ${eur(f.montant)} — ${f.paye ? 'payée par carte' + (/^pi_/.test(f.id || '') ? ' (paiement Stripe ' + f.id + ', sans facture Stripe : la facture de la semaine est émise par Abby)' : '') : 'carte refusée (' + (f.raison || 'raison inconnue') + '). Nouvel essai demain.' + (f.lien ? ' Lien de paiement : ' + f.lien : '')}`);
   if (f) for (const l of r.virements || []) L.push(`  • virement arrivé le ${jourFr(l.arrivee)} (${eur(l.montantVire)} viré) : ${l.nbDons} don(s), ${l.netBesoin ? 'dons ' + eur(l.net - l.netBesoin) + ' × ' + tx + ' % + cagnottes ' + eur(l.comBesoin || 0) : 'net ' + eur(l.net) + ' × ' + tx + ' %'} = ${eur(l.commission)}`);
-  if (r.avoir && r.avoir.deduit) L.push(`Trop-perçu rendu à l'association (cagnottes facturées à ${tx} % jusqu'au 26/11/2026, nouvelle règle plus basse) : − ${eur(r.avoir.deduit)} déduits de cette facture${r.avoir.resteApres > 0 ? ' ; reste à déduire : ' + eur(r.avoir.resteApres) : ' ; tout est rendu'}.`);
+  if (r.avoir && r.avoir.deduit) L.push(`Trop-perçu rendu à l'association (cagnottes facturées à ${tx} % jusqu'au 26/11/2026, nouvelle règle plus basse) : − ${eur(r.avoir.deduit)} déduits de ce prélèvement${r.avoir.resteApres > 0 ? ' ; reste à déduire : ' + eur(r.avoir.resteApres) : ' ; tout est rendu'}.`);
   for (const e of r.ecartes || []) L.push(`⚠ Virement ${e.id} non facturé : ${e.raison}.`);
   if (r.reste) L.push(`Il reste ${r.reste} virement(s) plus récents à traiter au prochain passage.`);
   const text = L.join('\n'), e = s => String(s).replace(/[&<>]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]));
@@ -334,7 +350,7 @@ async function virer({ stripe2, simuler, maintenant = Date.now(), actif = proces
   if (!actif) simuler = true;
   const k = String(process.env.STRIPE_COMMISSION_KEY || '');   // seul le TYPE de la clé est indiqué (jamais la clé) : complète = tous les droits ; restreinte = selon ses réglages
   const out = { ok: true, mode: simuler ? 'simulation' : 'reel', reserve: RESERVE, cle: /^sk_/.test(k) ? 'complète' : /^rk_/.test(k) ? 'restreinte' : 'inconnue', droits: {} };
-  for (const [nom, essai] of [['solde', () => stripe2.balance.retrieve()], ['virements (lecture)', () => stripe2.payouts.list({ limit: 1 })], ['factures', () => stripe2.invoices.list({ limit: 1 })]]) { try { await essai(); out.droits[nom] = 'oui'; } catch (e) { out.droits[nom] = 'non : ' + String(e.message).slice(0, 90); } }
+  for (const [nom, essai] of [['solde', () => stripe2.balance.retrieve()], ['virements (lecture)', () => stripe2.payouts.list({ limit: 1 })], ['factures', () => stripe2.invoices.list({ limit: 1 })], ['paiements', () => stripe2.paymentIntents.list({ limit: 1 })]]) { try { await essai(); out.droits[nom] = 'oui'; } catch (e) { out.droits[nom] = 'non : ' + String(e.message).slice(0, 90); } }
   if (Object.values(out.droits).some(x => x !== 'oui')) return { ...out, ok: false, error: 'La clé n\'a pas tous les droits de lecture nécessaires : rien n\'est fait.' };
   // calendrier des virements du compte : par la fiche du compte, sinon par les « réglages du solde » (droit Balance Settings / Payout Settings d'une clé restreinte)
   out.calendrier = 'inconnu'; const pourquoi = [];
@@ -354,6 +370,15 @@ async function virer({ stripe2, simuler, maintenant = Date.now(), actif = proces
     const brut = bt.amount, net = bt.net, part = Math.round(brut * RESERVE / 100);
     F.push({ id: f.id, numero: f.number, brut, frais: bt.fee, net, reserve: part, reste: net - part, dispo: bt.status === 'available', paye: (f.status_transitions && f.status_transitions.paid_at) || f.created || 0, rembourse: ch.amount_refunded > 0 || ch.disputed === true });
     if (F.length > 5000) break;
+  }
+  // commissions prélevées par simple paiement (depuis le 1er déc 2026 : plus de facture Stripe)
+  for await (const pi of stripe2.paymentIntents.list({ customer: CLIENT, limit: 100, expand: ['data.latest_charge.balance_transaction'] })) {
+    if (!pi.metadata || pi.metadata.commission !== '1' || pi.status !== 'succeeded') continue;
+    const ch = pi.latest_charge && typeof pi.latest_charge === 'object' ? pi.latest_charge : null, bt = ch && ch.balance_transaction && typeof ch.balance_transaction === 'object' ? ch.balance_transaction : null;
+    if (!ch || !bt || String(bt.currency).toLowerCase() !== 'eur') continue;
+    const brut = bt.amount, net = bt.net, part = Math.round(brut * RESERVE / 100);
+    F.push({ id: pi.id, numero: pi.id, brut, frais: bt.fee, net, reserve: part, reste: net - part, dispo: bt.status === 'available', paye: ch.created || pi.created || 0, rembourse: ch.amount_refunded > 0 || !!ch.disputed });
+    if (F.length > 10000) break;
   }
   const V = []; for await (const p of stripe2.payouts.list({ limit: 100 })) { if (p.metadata && p.metadata.commission) V.push(p); if (V.length > 5000) break; }
   const dejaUrssaf = couvert(V, 'urssaf');
@@ -389,7 +414,7 @@ function mailVirements(v, live) {
   const L = [], pn = v.partNette || {}, u = v.urssaf || {};
   if (pn.virement) L.push(`Virement du solde : ${eur(pn.virement.montant)} vers votre banque (arrivée prévue le ${jourFr(pn.virement.arrivee)}), ${eur(pn.reserveGardee)} gardés en réserve.`);
   if (u.virement) L.push(`Virement URSSAF de ${eur(u.virement.montant)} vers votre banque (libellé « ${u.virement.libelle} », arrivée prévue le ${jourFr(u.virement.arrivee)}).`, `  C'est la réserve de ${v.reserve} % sur ${eur(u.encaisse)} de commissions encaissées (${u.factures} facture(s)). Chiffre d'affaires correspondant à déclarer : ${eur(u.encaisse)}.`);
-  for (const e of v.ecartes || []) L.push(`⚠ Facture ${e.facture} : ${e.raison}.`);
+  for (const e of v.ecartes || []) L.push(`⚠ Prélèvement ${e.facture} : ${e.raison}.`);
   const titre = u.virement ? `URSSAF : ${eur(u.virement.montant)} virés sur votre compte` : `Commission : ${eur((pn.virement || {}).montant || 0)} virés sur votre compte`, subject = (live ? '' : '[TEST] ') + titre;
   const e = s => String(s).replace(/[&<>]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]));
   return { subject, text: L.join('\n'), html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;max-width:600px"><h2 style="color:#1f6a72;margin:0 0 10px">${e(titre)}</h2>` + L.map(x => `<p style="margin:6px 0;font-size:14px">${e(x)}</p>`).join('') + '</div>' };

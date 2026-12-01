@@ -1,7 +1,7 @@
 // Factures Abby de la commission du prestataire (YJ SOLUTION) à l'association Émounatéha — Yarone, 30 nov 2026.
 // UNE facture par semaine (lundi → dimanche), jamais deux pour la même semaine, aucune pour une semaine sans encaissement.
-// Elle reprend AU CENTIME les commissions réellement prélevées sur la carte de l'association pendant la semaine (factures internes du
-// compte Stripe du prestataire, payées), séparées en deux lignes : dons en ligne (7 % HT) et cagnottes « Besoins » (selon les CGV),
+// Elle reprend AU CENTIME les commissions réellement prélevées sur la carte de l'association pendant la semaine (simples paiements par carte
+// sur le compte Stripe du prestataire, sans facture Stripe depuis le 1er déc 2026 ; anciennes factures Stripe avant), C'EST LA SEULE FACTURE, séparées en deux lignes : dons en ligne (7 % HT) et cagnottes « Besoins » (selon les CGV),
 // plus la déduction du trop-perçu s'il y en a. Sans TVA (HT, mention légale « TVA non applicable »).
 // Deux verrous : ABBY_API_KEY présente, et ABBY_FACTURES = « brouillon » (défaut : la facture est préparée dans Abby, rien n'est envoyé)
 // ou « envoi » (finalisée, marquée payée par carte, envoyée par Abby à l'association). Toute autre valeur : rien n'est fait.
@@ -43,6 +43,13 @@ async function payees(stripe2, client, du, au) {
     const m = inv.metadata || {};
     out.push({ id: inv.id, numero: inv.number, payeLe: j, montant: inv.amount_paid, ...partager(inv), abby: m.abby || '', abbyEtat: m.abby_etat || '', abbyNumero: m.abby_numero || '' });
   }
+  // depuis le 1er déc 2026 : la commission est un SIMPLE PAIEMENT par carte (aucune facture Stripe) ; cette facture Abby est la seule facture
+  for await (const pi of stripe2.paymentIntents.list({ customer: client, created: { gte: debut - 60 * JOUR }, limit: 100, expand: ['data.latest_charge'] })) {
+    const m = pi.metadata || {}; if (m.commission !== '1' || pi.status !== 'succeeded') continue;
+    const ch = pi.latest_charge && typeof pi.latest_charge === 'object' ? pi.latest_charge : null, j = pj((ch && ch.created) || pi.created), montant = pi.amount_received || pi.amount;
+    if (j < du || j > au || !(montant > 0)) continue;
+    out.push({ id: pi.id, paiement: true, numero: pi.id, payeLe: j, montant, ...partager({ id: pi.id, number: pi.id, metadata: m, amount_paid: montant }), abby: m.abby || '', abbyEtat: m.abby_etat || '', abbyNumero: m.abby_numero || '' });
+  }
   return out.sort((a, b) => a.payeLe.localeCompare(b.payeLe) || String(a.numero).localeCompare(String(b.numero)));
 }
 
@@ -59,8 +66,8 @@ function contenu(periode, liste) {
   return { periode, lignes, remise, dons, cagnottes, deduit, total, controle: somme === total && deduit <= lignes.reduce((t, l) => t + l.unitPrice, 0), paiements: liste.map(x => ({ amount: x.montant, receivedAt: x.payeLe, method: 'credit_card' })), justificatifs: liste.map(x => x.numero || x.id) };
 }
 
-// pied de facture : réglée par carte (dates des prélèvements, justificatifs) et, s'il y a lieu, la remise de régularisation expliquée
-const piedDe = c => (c.deduit ? 'Remise de ' + eur(c.deduit) + ' : régularisation du trop-perçu sur les commissions des cagnottes facturées avant le 26/11/2026. ' : '') + 'Facture réglée par carte bancaire (prélèvements des ' + c.paiements.map(p => jourFr(p.receivedAt)).filter((x, i, t) => t.indexOf(x) === i).join(', ') + '). Justificatifs de paiement : ' + c.justificatifs.join(', ') + '.';
+// pied de facture : réglée par carte (dates des prélèvements, identifiant de chaque paiement Stripe) et, s'il y a lieu, la remise de régularisation expliquée
+const piedDe = c => (c.deduit ? 'Remise de ' + eur(c.deduit) + ' : régularisation du trop-perçu sur les commissions des cagnottes facturées avant le 26/11/2026. ' : '') + 'Facture réglée par carte bancaire (prélèvements des ' + c.paiements.map(p => jourFr(p.receivedAt)).filter((x, i, t) => t.indexOf(x) === i).join(', ') + '). Identifiants des paiements Stripe : ' + c.justificatifs.join(', ') + '.';
 
 // Appels Abby
 function client(cle, f = fetch) {
@@ -93,7 +100,7 @@ async function facturer({ stripe2, clientStripe, periode, mode = process.env.ABB
   const avant = ids.length ? (() => { const x = liste.find(y => y.abby); return { id: x.abby, etat: x.abbyEtat, numero: x.abbyNumero }; })() : null;
   if (avant && liste.some(x => !x.abby)) return { ok: false, fait: false, raison: 'un prélèvement de la période n\'est pas dans la facture Abby déjà préparée : à vérifier à la main', facture: avant };
   if (avant && (avant.etat === 'envoyee' || (avant.etat === 'brouillon' && mode === 'brouillon'))) return { ok: true, fait: false, raison: 'facture déjà ' + (avant.etat === 'envoyee' ? 'envoyée' : 'préparée') + ' pour la période du ' + periode.du, facture: avant };
-  const noter = async (v) => { for (const x of liste) await stripe2.invoices.update(x.id, { metadata: { abby: v.id, abby_etat: v.etat, abby_numero: v.numero || '' } }); };
+  const noter = async (v) => { for (const x of liste) await (x.paiement ? stripe2.paymentIntents : stripe2.invoices).update(x.id, { metadata: { abby: v.id, abby_etat: v.etat, abby_numero: v.numero || '' } }); };
   const c = contenu(periode, liste);
   if (!c.controle || c.total <= 0) return { ok: false, fait: false, raison: 'contrôle au centime en échec : facture non créée', contenu: c };
   const a = client(cle, f);

@@ -1,6 +1,6 @@
 // BILAN MENSUEL DU PRESTATAIRE (pour sa déclaration URSSAF) — demandé par Yarone le 27 nov 2026.
 // Le 1er de chaque mois, un e-mail au prestataire (COMMISSION_EMAIL) avec un PDF et un CSV du mois écoulé :
-//   - les factures de commission PAYÉES dans le mois (= commissions reçues, ce qui se déclare) ;
+//   - les prélèvements de commission PAYÉS dans le mois (anciennes factures Stripe, puis simples paiements depuis le 1er déc 2026) (= commissions reçues, ce qui se déclare) ;
 //   - pour chaque don couvert par ces factures : date, donateur, objet, montant, frais Stripe, net, règle appliquée, commission ;
 //   - dons généraux d'un côté (7 %), cagnottes (besoins) de l'autre (moitié de ce qui reste après les 88 % de la personne et les frais Stripe) ;
 //   - trop-perçu rendu à l'association (déduit des factures) ; TOTAL DES COMMISSIONS REÇUES.
@@ -34,6 +34,11 @@ async function bilan({ stripe, stripe2, recus = {}, mois }) {
   for await (const f of stripe2.invoices.list({ customer: C.CLIENT, status: 'paid', limit: 100 })) {
     const paye = Number((f.status_transitions && f.status_transitions.paid_at) || 0);
     if (f.metadata && f.metadata.commission === '1' && paye >= du && paye < au) factures.push({ ...f, paye });
+  }
+  // depuis le 1er déc 2026 : la commission est un simple paiement par carte (aucune facture Stripe ; la facture est celle d'Abby, chaque semaine)
+  if (stripe2.paymentIntents) for await (const pi of stripe2.paymentIntents.list({ customer: C.CLIENT, limit: 100 })) {
+    const paye = Number(pi.created || 0);
+    if (pi.metadata && pi.metadata.commission === '1' && pi.status === 'succeeded' && paye >= du && paye < au) factures.push({ ...pi, number: pi.id, amount_paid: pi.amount_received || pi.amount, paye });
   }
   factures.sort((a, b) => a.paye - b.paye);
   const general = [], besoins = [], recap = [];
@@ -81,17 +86,17 @@ function corps(b, pourPdf) {
   return G.bandeau({ titre: 'Bilan des commissions — ' + moisLong(b.mois), sous: 'Prestataire technique · pour la déclaration URSSAF', pourPdf }) +
     (U => G.montant({ etiquette: 'URSSAF — à déclarer pour ' + moisLong(b.mois), valeur: eur(U.ca), etat: 'Cotisations à payer (' + TAUX_URSSAF + ' %) : ' + eur(U.aPayer) }) +
       `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:16px 0 6px;background:#fff9ea;border:1px solid #f5d48a;border-radius:10px">${ligne('Chiffre d\'affaires à déclarer (commissions reçues en ' + esc(moisLong(b.mois)) + ')', eur(U.ca), true)}${ligne('Cotisations URSSAF à payer : ' + TAUX_URSSAF + ' %', eur(U.aPayer), true)}${ligne('Réserve gardée sur Stripe par sécurité : ' + RESERVE_URSSAF + ' %', eur(U.reserve))}<tr><td colspan="2" style="padding:8px 14px 12px;font-size:12.5px;color:${GRIS}">La réserve de ${RESERVE_URSSAF} % est virée sur votre compte le dernier jour du mois (libellé « URSSAF »). Après paiement des ${TAUX_URSSAF} %, il vous reste environ ${eur(U.marge)}.</td></tr></table>`)(urssaf(T.recu)) +
-    `<p style="margin:14px 0 0;font-size:13px;color:${GRIS}">${f.length} facture${f.length > 1 ? 's' : ''} de commission payée${f.length > 1 ? 's' : ''} par carte dans le mois — détail ci-dessous.</p>` +
+    `<p style="margin:14px 0 0;font-size:13px;color:${GRIS}">${f.length} prélèvement${f.length > 1 ? 's' : ''} de commission payé${f.length > 1 ? 's' : ''} par carte dans le mois — détail ci-dessous.</p>` +
     G.reperes([{ l: 'Dons généraux', v: eur(T.general), sous: S(b.general.filter(l => l.nature === 'Don'), 'brut') ? 'sur ' + eur(S(b.general, 'brut')) + ' de dons' : '' }, { l: 'Cagnottes (besoins)', v: eur(T.besoins), sous: S(b.besoins, 'brut') ? 'sur ' + eur(S(b.besoins, 'brut')) + ' de dons' : '' }, { l: 'Trop-perçu rendu', v: T.avoir ? '− ' + eur(T.avoir) : '0,00 €', sous: 'déduit des factures' }]) +
     `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:20px 0 0;background:#f3f7f7;border-radius:10px">${ligne('Commissions sur les dons généraux (' + C.TAUX + ' %)', eur(T.general))}${ligne('Commissions sur les cagnottes (moitié de ce qui reste après les 88 % de la personne et les frais Stripe)', eur(T.besoins))}${T.avoir ? ligne('− Trop-perçu rendu à l\'association', '− ' + eur(T.avoir)) : ''}` +
     `<tr><td style="padding:12px 14px;font-weight:bold;font-size:16px;border-top:2px solid ${TEAL}">= TOTAL DES COMMISSIONS REÇUES</td><td style="padding:12px 14px;text-align:right;font-weight:bold;font-size:20px;color:${TEAL};border-top:2px solid ${TEAL};white-space:nowrap">${eur(T.recu)}</td></tr></table>` +
     (T.ecart ? `<p style="margin:12px 0 0;padding:10px;background:#fdecec;border:1px solid #f5b5b5;border-radius:8px;font-size:13px;color:#991b1b"><b>À vérifier :</b> le détail des dons donne ${eur(T.general + T.besoins - T.avoir)}, les factures payées ${eur(T.recu)} (écart ${eur(T.ecart)}). Le montant à déclarer est celui des factures payées.</p>` : '') +
-    G.partie(1, 'Factures payées dans le mois') +
-    (f.length ? `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse"><tr><th style="${th};text-align:left">Facture</th><th style="${th};text-align:left">Payée le</th><th style="${th}">Virements</th><th style="${th}">Commission</th><th style="${th}">Trop-perçu rendu</th><th style="${th}">Reçu</th></tr>` +
+    G.partie(1, 'Prélèvements payés dans le mois') +
+    (f.length ? `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse"><tr><th style="${th};text-align:left">Prélèvement (facture Stripe ou paiement)</th><th style="${th};text-align:left">Payée le</th><th style="${th}">Virements</th><th style="${th}">Commission</th><th style="${th}">Trop-perçu rendu</th><th style="${th}">Reçu</th></tr>` +
       f.map(x => `<tr><td style="${td};text-align:left">${esc(x.numero)}</td><td style="${td};text-align:left">${jour(x.paye)}</td><td style="${td}">${x.virements}</td><td style="${td}">${eur(x.commission)}</td><td style="${td}">${x.avoir ? '− ' + eur(x.avoir) : '—'}</td><td style="${td};font-weight:bold;color:${TEAL}">${eur(x.recu)}</td></tr>`).join('') + '</table>' : '<p style="font-size:13px;color:' + GRIS + '">Aucune facture payée ce mois-ci.</p>') +
     G.partie(2, 'Dons généraux (' + C.TAUX + ' %) — don par don') + tableDons(b.general, false) +
     G.partie(3, 'Cagnottes (besoins) — don par don') + tableDons(b.besoins, true) +
-    G.note(['Commission = ce qui est facturé à l\'association et payé par carte ; seules les factures payées dans le mois sont comptées.', 'Dons généraux : ' + C.TAUX + ' % du don après frais Stripe.', 'Cagnottes : la personne reçoit 88 % du don ; ce qui reste après les frais Stripe est partagé moitié prestataire, moitié association.', 'Dons des cagnottes facturés avant le 26/11/2026 : ' + C.TAUX + ' % (ancienne règle) ; la différence est rendue à l\'association (« trop-perçu rendu »).', 'Montants lus dans Stripe, sans estimation.'], 'Comment c\'est calculé');
+    G.note(['Commission = ce qui est prélevé par carte sur le compte de l\'association (depuis le 1er déc 2026 : simples paiements Stripe, la facture est émise chaque semaine par Abby) ; seuls les prélèvements payés dans le mois sont comptés.', 'Dons généraux : ' + C.TAUX + ' % du don après frais Stripe.', 'Cagnottes : la personne reçoit 88 % du don ; ce qui reste après les frais Stripe est partagé moitié prestataire, moitié association.', 'Dons des cagnottes facturés avant le 26/11/2026 : ' + C.TAUX + ' % (ancienne règle) ; la différence est rendue à l\'association (« trop-perçu rendu »).', 'Montants lus dans Stripe, sans estimation.'], 'Comment c\'est calculé');
 }
 function csv(b) {
   const n = c => (c / 100).toFixed(2).replace('.', ','), q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';

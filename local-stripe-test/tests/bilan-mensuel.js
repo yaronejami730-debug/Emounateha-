@@ -7,7 +7,7 @@ let n = 0; const don = (amount, fee, description, quand = '2026-11-10T10:00:00Z'
 const W = { payouts: {}, mv: {}, factures: [] };
 const virement = (id, arrivee, mouvements) => { const net = mouvements.reduce((a, m) => a + m.net, 0); W.payouts[id] = { id, amount: net, currency: 'eur', status: 'paid', arrival_date: T(arrivee + 'T00:00:00Z'), created: T(arrivee + 'T00:00:00Z') }; W.mv[id] = [{ id: 'txn_p' + id, type: 'payout', amount: -net, fee: 0, net: -net, currency: 'eur' }, ...mouvements]; };
 const stripe = { payouts: { retrieve: async id => W.payouts[id] }, balanceTransactions: { list: o => gen(W.mv[o.payout] || []) } };
-const stripe2 = { invoices: { list: o => gen(W.factures.filter(f => !o.status || f.status === o.status)) } };
+const stripe2 = { invoices: { list: o => gen(W.factures.filter(f => !o.status || f.status === o.status)) }, paymentIntents: { list: () => gen(W.paiements || []) } };
 const facture = (id, cree, paye, ids, montant, o = {}) => W.factures.push({ id, number: 'F-' + id, status: o.status || 'paid', created: T(cree), status_transitions: { paid_at: paye ? T(paye) : null }, amount_paid: montant, total: montant, metadata: { commission: '1', v0: ids.join(','), ...(o.avoir ? { avoir: String(o.avoir) } : {}) } });
 
 (async () => {
@@ -21,6 +21,12 @@ const facture = (id, cree, paye, ids, montant, o = {}) => W.factures.push({ id, 
   ok(b.general.length === 1 && b.besoins.length === 1 && b.besoins[0].objet === 'Famille Lévy', 'dons généraux d\'un côté, cagnottes de l\'autre', [b.general.length, b.besoins.length]);
   ok(b.T.recu === 1376 && b.T.general + b.T.besoins === 1376 && b.T.ecart === 0 && /7 % \(règle d'avant/.test(b.besoins[0].regle), 'ancienne facture : 7 % sur tout, total = facture payée (13,76 €)', b.T);
 
+  console.log('\n— Janvier 2027 : commission prélevée par simple paiement (aucune facture Stripe, facture Abby chaque semaine)');
+  { virement('po_j', '2027-01-05', [don(10000, 175, 'Don — Colis de Chabbat', '2027-01-04T10:00:00Z')]);
+    W.paiements = [{ id: 'pi_jan', status: 'succeeded', created: T('2027-01-06T11:30:00Z'), amount: 688, amount_received: 688, metadata: { commission: '1', v0: 'po_j' } }, { id: 'pi_refuse', status: 'requires_payment_method', created: T('2027-01-07T11:30:00Z'), amount: 500, amount_received: 0, metadata: { commission: '1', v0: 'po_x' } }];
+    const bj = await B.bilan({ stripe, stripe2, mois: '2027-01' });
+    ok(bj.factures.length === 1 && bj.factures[0].numero === 'pi_jan' && bj.T.recu === 688 && bj.T.general === 688 && bj.T.ecart === 0, 'le paiement simple est compté dans le chiffre d\'affaires du mois (6,88 €), le paiement refusé jamais', bj.T);
+    W.paiements = []; }
   console.log('\n— Décembre : nouvelle règle + trop-perçu rendu');
   virement('po_2', '2026-12-01', [don(10000, 175, 'Don — Hanouka : Beignets', '2026-11-30T10:00:00Z'), don(10000, 175, 'Don — Besoin : Famille Lévy (famille-levy)', '2026-11-30T11:00:00Z')]);
   const presta = C.partsBesoin(10000, 9825).prestataire;

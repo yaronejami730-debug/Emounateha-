@@ -6,9 +6,11 @@ const J = (d, h) => C.jourUrssaf(T(d, h || '10:00'));
 ok(!J('2026-11-29') && J('2026-11-30').mois === '2026-11' && !J('2026-12-30') && J('2026-12-31').mois === '2026-12' && J('2027-02-28').mois === '2027-02' && !J('2027-02-27') && J('2028-02-29').mois === '2028-02' && !J('2028-02-28'), 'dernier jour du mois : 30 nov., 31 déc., 28 févr. 2027, 29 févr. 2028 — pas la veille');
 ok(J('2026-12-01').mois === '2026-11' && J('2027-01-03').mois === '2026-12' && !J('2027-01-04') && !J('2026-12-15'), 'rattrapage les 1er, 2 et 3 pour le mois écoulé, plus rien ensuite');
 function monde(interval = 'manual') {
-  const W = { F: [], P: [], solde: 0, n: 0 };
+  const W = { F: [], PI: [], P: [], solde: 0, n: 0 };
+  // commission prélevée par simple paiement (depuis le 1er déc 2026, plus de facture Stripe)
+  W.paiement = (brut, frais, paye, o = {}) => { const id = 'pi_' + (++W.n); W.PI.push({ id, status: o.statut || 'succeeded', metadata: { commission: '1' }, created: Math.floor(paye / 1000), latest_charge: { created: Math.floor(paye / 1000), amount_refunded: 0, ...o.charge, balance_transaction: { amount: brut, fee: frais, net: brut - frais, currency: 'eur', status: o.attente ? 'pending' : 'available' } } }); W.solde += o.attente || (o.statut && o.statut !== 'succeeded') ? 0 : brut - frais; return id; };
   W.facture = (brut, frais, paye, o = {}) => { const id = 'in_' + (++W.n); W.F.push({ id, number: 'F' + W.n, metadata: { commission: '1' }, status_transitions: { paid_at: Math.floor(paye / 1000) }, charge: { amount_refunded: 0, ...o.charge, balance_transaction: { amount: brut, fee: frais, net: brut - frais, currency: 'eur', status: o.attente ? 'pending' : 'available' } } }); if (!o.attente) W.solde += brut - frais; return id; };
-  W.s = { accounts: { retrieve: async () => ({ settings: { payouts: { schedule: { interval } } } }) }, invoices: { list: () => gen(W.F) }, payouts: { list: () => gen(W.P), create: async p => { if (p.amount > W.solde) throw new Error('fonds insuffisants'); W.solde -= p.amount; const x = { id: 'po_' + (W.P.length + 1), status: 'pending', arrival_date: 1, ...p }; W.P.push(x); return x; } }, balance: { retrieve: async () => ({ available: [{ currency: 'eur', amount: W.solde }] }) } };
+  W.s = { accounts: { retrieve: async () => ({ settings: { payouts: { schedule: { interval } } } }) }, invoices: { list: () => gen(W.F) }, paymentIntents: { list: () => gen(W.PI) }, payouts: { list: () => gen(W.P), create: async p => { if (p.amount > W.solde) throw new Error('fonds insuffisants'); W.solde -= p.amount; const x = { id: 'po_' + (W.P.length + 1), status: 'pending', arrival_date: 1, ...p }; W.P.push(x); return x; } }, balance: { retrieve: async () => ({ available: [{ currency: 'eur', amount: W.solde }] }) } };
   W.run = (quand, actif = true) => C.virer({ stripe2: W.s, maintenant: quand, actif }); return W;
 }
 (async () => {
@@ -36,5 +38,11 @@ function monde(interval = 'manual') {
   v = await W.run(T('2026-11-30', '09:00')); ok(!W.P.length && /insuffisant/.test(v.urssaf.attente), '… et le virement URSSAF attend que le solde suffise', v.urssaf);
   W = monde(); W.solde = 12345; v = await W.run(T('2026-11-18', '09:00')); ok(v.partNette.virement.montant === 12345 && W.solde === 0 && !v.urssaf.virement, 'aucune commission, seulement de l\'autre argent : viré en entier, comme le faisait Stripe');
   W = monde(); W.solde = 60; v = await W.run(T('2026-11-18', '09:00')); ok(!W.P.length, 'moins de 1 € disponible : pas de virement');
+  // ── depuis le 1er déc 2026 : commissions par simple paiement (sans facture Stripe), mêlées aux anciennes factures
+  W = monde(); W.facture(10000, 175, T('2026-11-28', '17:00')); W.paiement(20000, 300, T('2026-12-02', '17:00'));
+  v = await W.run(T('2026-12-04', '09:00')); ok(v.partNette.virement.montant === 9825 + 19700 - 3000 - 6000 && W.solde === 9000, 'paiement simple + ancienne facture : réserve de 30 % gardée sur les deux, le reste viré', [v.partNette, W.solde]);
+  v = await W.run(T('2026-12-31', '09:00')); ok(v.urssaf.virement && v.urssaf.virement.montant === 9000 && v.urssaf.encaisse === 30000 && W.solde === 0, 'le 31 décembre : réserve URSSAF des deux virée', v.urssaf);
+  W = monde(); W.paiement(10000, 175, T('2026-12-02', '17:00'), { statut: 'requires_payment_method' }); v = await W.run(T('2026-12-03', '09:00')); ok(!v.partNette.virement && v.urssaf.enReserve === 0, 'paiement refusé : jamais compté', v);
+  W = monde(); W.paiement(10000, 175, T('2026-12-02', '17:00'), { charge: { amount_refunded: 10000 } }); W.solde = 0; v = await W.run(T('2026-12-31', '09:00')); ok(!W.P.length && v.ecartes.length === 1 && /pi_/.test(v.ecartes[0].facture), 'paiement remboursé : écarté, signalé', v.ecartes);
   console.log(pass + ' ok, ' + fail + ' échec');
 })().catch(e => console.error('ERREUR', e));

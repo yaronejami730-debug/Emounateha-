@@ -6,7 +6,9 @@ const ROOT = path.join(__dirname, '..'), A = require(path.join(ROOT, 'abby.js'))
 let pass = 0, fail = 0; const ok = (c, m, x) => { c ? pass++ : fail++; console.log(c ? '  ok  ' : '  ECHEC', m, c ? '' : JSON.stringify(x === undefined ? null : x).slice(0, 500)); }; const T = t => console.log('\n— ' + t);
 const ts = (j, h = 13) => Math.floor(Date.parse(j + 'T' + String(h).padStart(2, '0') + ':00:00+01:00') / 1000);
 // faux compte Stripe du prestataire : factures internes de commission
-function fauxStripe(factures) { return { maj: [], invoices: { list: () => ({ [Symbol.asyncIterator]: async function* () { for (const f of factures) yield f; } }), update: async function (id, o) { this._s.maj.push([id, o]); const f = factures.find(x => x.id === id); f.metadata = { ...(f.metadata || {}), ...o.metadata }; return f; } }, init() { this.invoices._s = this; return this; } }.init(); }
+function fauxStripe(factures, paiements = []) { return { maj: [], paymentIntents: { list: () => ({ [Symbol.asyncIterator]: async function* () { for (const p of paiements) yield p; } }), update: async function (id, o) { this._s.maj.push([id, o]); const p = paiements.find(x => x.id === id); p.metadata = { ...(p.metadata || {}), ...o.metadata }; return p; } }, invoices: { list: () => ({ [Symbol.asyncIterator]: async function* () { for (const f of factures) yield f; } }), update: async function (id, o) { this._s.maj.push([id, o]); const f = factures.find(x => x.id === id); f.metadata = { ...(f.metadata || {}), ...o.metadata }; return f; } }, init() { this.invoices._s = this; this.paymentIntents._s = this; return this; } }.init(); }
+// simple paiement par carte (depuis le 1er déc 2026 : plus de facture Stripe)
+const paiement = (id, jour, montant, meta) => ({ id, object: 'payment_intent', status: 'succeeded', amount: montant, amount_received: montant, created: ts(jour), latest_charge: { created: ts(jour) }, metadata: { commission: '1', ...(meta || {}) } });
 const facture = (id, numero, jour, montant, meta, lignes) => ({ id, number: numero, status: 'paid', amount_paid: montant, status_transitions: { paid_at: ts(jour) }, metadata: meta || {}, lines: { data: lignes || [] } });
 // faux Abby : garde les appels, calcule le total des lignes
 function fauxAbby(opts = {}) { const appels = [], factures = {}; let n = 0;
@@ -71,6 +73,17 @@ const P = { du: '2026-11-30', au: '2026-12-06' }, CLE = 'cle-essai';
     ok(rx.ok && rx.etat === 'envoyee' && fx.lines.every(l => l.unitPrice > 0) && fx.discount && fx.discount.amount === 60 && fx.state === 'paid' && fx.envoi && Object.keys(Ax.factures).length === 1, 'même brouillon remis à jour (plus de ligne négative, remise de 0,60 €), finalisé, payé, envoyé ; aucune autre facture', rx);
     ok(fx.paiements && fx.paiements.reduce((t, p) => t + p.amount, 0) === 118, 'payée au centime : 1,18 € (montant réellement prélevé)', fx.paiements); }
 
+  T('Depuis le 1er déc 2026 : simples paiements Stripe (aucune facture Stripe) — la facture Abby est la seule facture et porte leurs identifiants');
+  { const Sp = fauxStripe([facture('a', 'X1', '2026-11-30', 688, { dons: '688', cagnottes: '0', deduit: '0' })], [paiement('pi_3Abc', '2026-12-02', 1050, { dons: '700', cagnottes: '350', deduit: '0' }), paiement('pi_hors', '2026-12-09', 500, { dons: '500', cagnottes: '0', deduit: '0' }), { ...paiement('pi_refuse', '2026-12-03', 900, { dons: '900', cagnottes: '0', deduit: '0' }), status: 'requires_payment_method', amount_received: 0 }, { ...paiement('pi_autre', '2026-12-03', 4200, {}), metadata: {} }]), Ap = fauxAbby();
+    const L2 = await A.payees(Sp, 'cus', P.du, P.au);
+    ok(L2.length === 2 && L2.some(x => x.id === 'pi_3Abc' && x.paiement && x.montant === 1050 && x.dons === 700 && x.cagnottes === 350) && L2.some(x => x.id === 'a'), 'semaine de transition : l\'ancienne facture Stripe ET le paiement de la semaine ; ni le paiement refusé, ni celui d\'une autre semaine, ni un paiement étranger à la commission', L2);
+    const rp = await A.facturer({ stripe2: Sp, clientStripe: 'cus', periode: P, mode: 'envoi', cle: CLE, emailAsso: 'asso@exemple.org', f: Ap.f });
+    const fp = Ap.factures['inv-1'];
+    ok(rp.ok && rp.etat === 'envoyee' && fp && fp.state === 'paid' && fp.paiements.reduce((t, x) => t + x.amount, 0) === 688 + 1050, 'UNE facture Abby pour la semaine, payée au centime (17,38 €), envoyée à l\'association', rp);
+    ok(/Identifiants des paiements Stripe : X1, pi_3Abc\./.test(fp.infos.footerNote), 'la facture porte l\'identifiant de chaque paiement Stripe (pi_…)', fp.infos.footerNote);
+    ok(Sp.maj.some(([id, o]) => id === 'pi_3Abc' && o.metadata.abby === 'inv-1' && o.metadata.abby_etat === 'envoyee') && Sp.maj.some(([id]) => id === 'a'), 'chaque paiement est marqué « facturé dans Abby » (jamais deux factures)', Sp.maj);
+    let ep = null; try { A.partager({ id: 'pi_x', number: 'pi_x', metadata: { dons: '100', cagnottes: '0', deduit: '0' }, amount_paid: 999 }); } catch (x) { ep = x; } ok(ep && /incohérent/.test(ep.message), 'paiement dont les parts ne retombent pas sur le montant : refusé (jamais d\'approximation)'); }
+
   T('Garde-fous');
   r = await A.facturer({ stripe2: S, clientStripe: 'cus', periode: P, cle: '', f: Ab.f }); ok(!r.fait && /ABBY_API_KEY/.test(r.raison), 'sans clé Abby : rien');
   r = await A.facturer({ stripe2: S, clientStripe: 'cus', periode: P, mode: 'oui', cle: CLE, f: Ab.f }); ok(!r.fait && /ABBY_FACTURES/.test(r.raison), 'mode inconnu : rien');
@@ -82,7 +95,7 @@ const P = { du: '2026-11-30', au: '2026-12-06' }, CLE = 'cle-essai';
 
   T('Branchement');
   const com = fs.readFileSync(path.join(ROOT, 'commission.js'), 'utf8'), st = fs.readFileSync(path.join(ROOT, 'store.js'), 'utf8'), site = fs.readFileSync(path.join(ROOT, '..', 'server.js'), 'utf8');
-  ok(/metadata: \{ dons: String\(total - cagnottesTot\), cagnottes: String\(cagnottesTot\), deduit: String\(deduit\) \}/.test(com), 'chaque prélèvement enregistre sa part « dons » et « cagnottes »');
+  ok(/dons: String\(total - cagnottesTot\), cagnottes: String\(cagnottesTot\), deduit: String\(deduit\)/.test(com) && /paymentIntents\.create\(/.test(com) && !/invoices\.create\(|invoiceItems\.create\(/.test(com), 'chaque prélèvement est un simple paiement (aucune facture Stripe créée) qui enregistre sa part « dons » et « cagnottes »');
   ok(/'\/api\/admin\/abby\/facturer'/.test(com) && /du: '2026-11-13', au: '2026-11-29'/.test(com) && /p\.du >= '2026-11-30'/.test(com), 'régularisation du 13 au 29/11/2026, puis une facture par semaine à partir du 30/11/2026');
   ok(/admin\\\/abby\\\/facturer/.test(st), 'la facturation Abby ne bloque jamais la base des dons (pas de verrou pendant les appels)');
   ok(/await factureAbby\(\);/.test(site) && /parisHour\(\) < 10/.test(site), 'serveur du site : un passage par jour à partir de 10 h');
