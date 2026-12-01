@@ -119,6 +119,26 @@
   ],
   "redirects": [
     {
+      "source": "/en",
+      "destination": "/?lang=en",
+      "permanent": false
+    },
+    {
+      "source": "/en/",
+      "destination": "/?lang=en",
+      "permanent": false
+    },
+    {
+      "source": "/he",
+      "destination": "/?lang=he",
+      "permanent": false
+    },
+    {
+      "source": "/he/",
+      "destination": "/?lang=he",
+      "permanent": false
+    },
+    {
       "source": "/don",
       "destination": "https://don.emounateha.fr/",
       "permanent": false

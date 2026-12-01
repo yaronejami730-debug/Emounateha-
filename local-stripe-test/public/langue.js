@@ -16,6 +16,9 @@
     return /^(fr|en|he)$/.test(l) ? l : 'fr';
   }
   function ecrireLangue(l) { poser('em_lang', l, 31536000); alignerGoog(l); }
+  // Liens pour les donateurs étrangers (Yarone, 1er déc 2026) : emounateha.fr/en ou /he (→ ?lang=en / ?lang=he) fixe la langue pour un an,
+  // sur le site ET la page de don (cookie commun) ; le site ne revient jamais au français tout seul (seul le visiteur peut changer dans le menu).
+  try { var q = (location.search.match(/[?&]lang=(fr|en|he)\b/) || [])[1]; if (q) { poser('em_lang', q, 31536000); var u = location.href.replace(/([?&])lang=(fr|en|he)(&|$)/, function (x, a, b, c) { return c ? a : ''; }).replace(/[?&]$/, ''); history.replaceState(null, '', u); } } catch (e) {}
   var cur = lireLangue();
   try { alignerGoog(cur); if (!/(?:^|;\s*)em_lang=/.test(document.cookie) && cur !== 'fr') poser('em_lang', cur, 31536000); } catch (e) {}
   // masque toute l'interface Google (bandeau, infobulles, surlignage) : seule la traduction reste
