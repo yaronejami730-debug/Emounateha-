@@ -1,15 +1,4 @@
 {
   "_comment": "Photos de chaque cagnotte (2 carrés côte à côte en haut de sa page, à la place du logo). Clé = adresse de la cagnotte ; fichiers dans ce dossier. Images d illustration (générées), sans visage.",
-  "familles-nombreuses-en-difficulte": [
-    "familles-nombreuses-1.webp",
-    "familles-nombreuses-2.webp"
-  ],
-  "d82yec": [
-    "toit-adapte-1.webp",
-    "toit-adapte-2.webp"
-  ],
-  "2652h": [
-    "maman-seule-1.webp",
-    "maman-seule-2.webp"
-  ]
+  "familles-nombreuses-en-difficulte": ["familles-nombreuses-1.webp", "familles-nombreuses-2.webp"]
 }
