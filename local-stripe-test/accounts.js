@@ -166,15 +166,18 @@ module.exports = function create({ load, save, RECUS, clean, sirenValide, mailer
         a.push(Date.now()); b.push(Date.now());
         const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), salt = crypto.randomBytes(8).toString('hex');
         const d = load(); d.otps = d.otps || {}; d.otps[email] = { hash: sha(salt + code), salt, exp: Date.now() + OTP_MIN * 60000, tries: 0 }; save(d);
+        // la personne CHOISIT : code par e-mail ou par SMS (Yarone, 1er déc 2026 ; Brevo, expéditeur « Emounateha »). Le SMS part seulement vers un numéro
+        // DÉJÀ enregistré pour ce compte (jamais vers un numéro donné par celui qui demande le code) ; sans numéro connu, le code part par e-mail.
+        const tel = req.body.canal === 'sms' ? telConnu(d, email) : '';
         let sent = { simulated: true };
-        const m = await mailer.otpEmail(email, code);
-        if (m) sent = await mailer.send({ to: email, subject: m.subject, html: m.html, text: m.text });
-        // le même code part aussi par SMS, mais seulement vers un numéro DÉJÀ connu pour ce compte (jamais vers un numéro fourni par celui qui demande le code)
-        try {
-          const tel = telConnu(d, email);
-          if (tel) { const r = await mailer.sendSms({ to: tel, email, text: 'Emounateha : votre code de connexion est ' + code + '. Valable ' + OTP_MIN + ' min. Ne le donnez a personne.' }); if (!r.sent) console.log('[connexion] SMS non envoyé (' + (r.reason || 'erreur') + ')'); }
-        } catch (e) { console.error('[connexion] SMS', e.message); }
-        if (sent.simulated) console.log('[connexion] email non envoyé (' + (sent.reason || 'test') + ')' + (process.env.DEV_SHOW_CODE === '1' ? ' · code ' + code : ''));
+        if (!tel) { const m = await mailer.otpEmail(email, code); if (m) sent = await mailer.send({ to: email, subject: m.subject, html: m.html, text: m.text }); }
+        if (tel) {
+          let smsOk = false;
+          try { const r = await mailer.sendSms({ to: tel, email, text: 'Emounateha : votre code de connexion est ' + code + '. Valable ' + OTP_MIN + ' min. Ne le donnez a personne.' }); smsOk = !!r.sent; if (!r.sent) console.log('[connexion] SMS non envoyé (' + (r.reason || 'erreur') + ')'); }
+          catch (e) { console.error('[connexion] SMS', e.message); }
+          if (!smsOk) { const m = await mailer.otpEmail(email, code); if (m) sent = await mailer.send({ to: email, subject: m.subject, html: m.html, text: m.text }); }   // SMS impossible : le code part par e-mail
+        }
+        if (sent.simulated && (!tel || sent.reason)) console.log('[connexion] email non envoyé (' + (sent.reason || 'test') + ')' + (process.env.DEV_SHOW_CODE === '1' ? ' · code ' + code : ''));
         // même réponse que l'adresse existe ou non : on ne révèle rien sur les comptes
         res.json({ ok: true, ...(process.env.DEV_SHOW_CODE === '1' && isLocal(req) ? { devCode: code } : {}) });
       } catch (e) { console.error('[connexion]', e.message); res.status(502).json({ error: "Impossible d'envoyer le code pour le moment. Réessayez dans un instant." }); }

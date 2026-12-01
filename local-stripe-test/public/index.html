@@ -1196,7 +1196,7 @@ body:has(#fhPart) .dn-partz,body.camp .dn-partz,.embed .dn-partz{display:none}  
     <div id="acctBox" class="dn-acct-box" hidden>
       <button type="button" id="acctClose" class="dn-x" aria-label="Fermer">✕</button><div class="dn-acct-h"><span class="dn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 6 8-6"/></svg></span><b>Se connecter</b></div>
       <p class="dn-acct-p">Un code à 6 chiffres vous est envoyé par email. Pas de mot de passe : votre compte se crée à la première connexion.</p>
-      <div id="lgStep1"><div class="dn-row"><input id="lgEmail" type="email" inputmode="email" autocomplete="email" placeholder="Votre adresse email" aria-label="Votre adresse email"><button type="button" id="lgSend" class="dn-btn sm">Recevoir mon code</button></div></div>
+      <div id="lgStep1"><div class="dn-row"><input id="lgEmail" type="email" inputmode="email" autocomplete="email" placeholder="Votre adresse email" aria-label="Votre adresse email"><button type="button" id="lgSend" class="dn-btn sm">Recevoir mon code</button></div><div class="canal" role="radiogroup" aria-label="Recevoir le code par" style="display:flex;gap:16px;align-items:center;margin:8px 0 2px;font-size:14px"><span>Recevoir le code par :</span><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="lgCanal" value="email" checked> E-mail</label><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="lgCanal" value="sms"> SMS</label></div></div>
       <div id="lgStep2" hidden><p class="dn-acct-p">Code envoyé à <b id="lgTo"></b> · <button type="button" class="dn-link" id="lgChange">changer d'email</button></p>
         <label for="lgCode">Code à 6 chiffres</label><input id="lgCode" class="dn-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">
         <p class="dn-sub"><button type="button" class="dn-link" id="lgResend">Renvoyer le code</button> <span id="lgDev"></span></p></div>
@@ -1928,7 +1928,7 @@ async function lgRequest() {
   const em = $('lgEmail').value.trim().toLowerCase(); lgShowErr('');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return lgShowErr('Adresse email invalide.');
   $('lgSend').disabled = true;
-  try { const j = await api('POST', '/api/auth/request', { email: em }); lgEmail = em; resendAt = Date.now() + 30000; $('lgStep1').hidden = true; $('lgStep2').hidden = false; $('lgTo').textContent = em; $('lgCode').value = ''; $('lgCode').focus();
+  try { const canal = (document.querySelector('input[name=lgCanal]:checked') || {}).value === 'sms' ? 'sms' : 'email'; const j = await api('POST', '/api/auth/request', { email: em, canal }); lgEmail = em; resendAt = Date.now() + 30000; $('lgStep1').hidden = true; $('lgStep2').hidden = false; $('lgTo').textContent = canal === 'sms' ? 'votre téléphone (numéro enregistré sur votre compte ; sinon par e-mail à ' + em + ')' : em; $('lgCode').value = ''; $('lgCode').focus();
     $('lgDev').textContent = j.devCode ? '(mode test : code ' + j.devCode + ')' : ''; if (j.devCode) { $('lgCode').value = j.devCode; lgVerify(); } }
   catch (e) { lgShowErr(e.message); } finally { $('lgSend').disabled = false; }
 }

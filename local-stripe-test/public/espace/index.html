@@ -802,7 +802,7 @@ body::before,body::after{display:none!important}
       <div class="sp-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
       <h1>Mon espace donateur</h1>
       <p class="sp-lead" id="spLead">Connectez-vous avec votre email : nous vous envoyons un code à 6 chiffres. Votre espace est créé à la première connexion.</p>
-      <div id="spS1"><label for="spEmail">Adresse email</label><input id="spEmail" type="email" inputmode="email" autocomplete="email" placeholder="vous@exemple.fr"><button type="button" id="spSend" class="sp-go">Recevoir mon code</button></div>
+      <div id="spS1"><label for="spEmail">Adresse email</label><input id="spEmail" type="email" inputmode="email" autocomplete="email" placeholder="vous@exemple.fr"><div class="canal" role="radiogroup" aria-label="Recevoir le code par" style="display:flex;gap:16px;align-items:center;margin:8px 0 2px;font-size:14px"><span>Recevoir le code par :</span><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="spCanal" value="email" checked> E-mail</label><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="spCanal" value="sms"> SMS</label></div><button type="button" id="spSend" class="sp-go">Recevoir mon code</button></div>
       <div id="spS2" hidden><p class="sp-sent">Code envoyé à <b id="spTo"></b><br>Pensez à vérifier vos courriers indésirables.</p>
         <input id="spCode" class="dn-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" aria-label="Code à 6 chiffres">
         <div class="sp-links"><button type="button" id="spResend">Renvoyer le code</button><button type="button" id="spChange">Changer d'email</button></div>
@@ -912,7 +912,8 @@ async function request() {
   const v = $('spEmail').value.trim().toLowerCase(); err('');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return err('Adresse email invalide.');
   $('spSend').disabled = true;
-  try { const j = await api('POST', '/api/auth/request', { email: v }); em = v; resendAt = Date.now() + 30000; $('spS1').hidden = true; $('spS2').hidden = false; $('spTo').textContent = v; $('spCode').value = ''; $('spCode').focus();
+  const canal = (document.querySelector('input[name=spCanal]:checked') || {}).value === 'sms' ? 'sms' : 'email';
+  try { const j = await api('POST', '/api/auth/request', { email: v, canal }); em = v; resendAt = Date.now() + 30000; $('spS1').hidden = true; $('spS2').hidden = false; $('spTo').textContent = canal === 'sms' ? 'votre téléphone (numéro enregistré sur votre compte ; sinon par e-mail à ' + v + ')' : v; $('spCode').value = ''; $('spCode').focus();
     $('spDev').textContent = j.devCode ? '(mode test : code ' + j.devCode + ')' : ''; if (j.devCode) { $('spCode').value = j.devCode; verify(); } }
   catch (e) { err(e.message); } finally { $('spSend').disabled = false; }
 }
