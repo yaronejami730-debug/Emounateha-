@@ -151,7 +151,7 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
         + (b.beneficiaire ? '<span class="pour">Pour ' + esc(b.beneficiaire) + '</span>' : '')
         + (b.description ? '<p>' + esc(resume(b.description)) + '</p>' : '')
         + '<div class="bts"><a class="part" href="' + esc(lien) + '" aria-label="Participer : ' + esc(b.titre) + '">Participer</a>'
-        + '<button type="button" class="partager" data-lien="' + esc(lien) + '" data-titre="' + esc(b.titre) + '" aria-label="Partager : ' + esc(b.titre) + '"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z"/></svg><span>Partager</span></button></div></article>';
+        + '<button type="button" class="partager" data-lien="' + esc(lien) + '" data-titre="' + esc(b.titre) + '" aria-label="Partager : ' + esc(b.titre) + '"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></g></svg><span>Partager</span></button></div></article>';
     }).join('');
     // téléphone : petits points sous les cartes, celui de la carte affichée en or
     var pts = document.getElementById('points');
