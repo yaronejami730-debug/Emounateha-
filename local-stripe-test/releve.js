@@ -123,6 +123,7 @@ function tableauResume(groupes, libTotal, M, besoin) {
   // besoins : Brut, Frais Stripe, Prestataire, Association, À reverser (88 % du don) ; sinon : Brut, Frais Stripe, Frais 7 %, Net
   const cols = besoin ? [['Brut', 'brut', signe], ['Frais Stripe', 'frais', moins], [fraisB(M), 'com', moins], ['Association', 'asso', moins], [revB(M), 'reverser', signe]]
     : [['Brut', 'brut', signe], ['Frais Stripe', 'frais', moins], ['Frais ' + pc(M.taux), 'com', moins], ['Net', 'net', signe]];
+  if (besoin) return listeBesoins(groupes, libTotal, cols);   // 6 colonnes ne tiennent pas sur un téléphone : une cagnotte = une petite liste (libellé à gauche, montant à droite)
   const larg = besoin ? [25, 13, 13, 16, 15, 18] : [40, 14, 16, 13, 17], der = cols.length - 1;   // « PRESTATAIRE » et « ASSOCIATION » tiennent dans leur colonne
   const ent = `<colgroup>${larg.map(w => `<col style="width:${w}%">`).join('')}</colgroup><thead><tr><th style="${th};text-align:left">&nbsp;</th>${cols.map(c => `<th style="${th}">${esc(c[0])}</th>`).join('')}</tr></thead>`;
   const cell = (L, c, i) => `<td style="${td}${i === der ? ';font-weight:bold;color:' + TEAL : c[2] === moins ? ';color:#b45309' : ''}">${c[2](S(L, c[1]))}</td>`;
@@ -130,6 +131,15 @@ function tableauResume(groupes, libTotal, M, besoin) {
   const L = groupes.flatMap(g => g.L), n = groupes.reduce((a, g) => a + g.paiements, 0);
   const tot = `<tr>${[libTotal + ' (' + nbP(n) + ')', ...cols.map(c => c[2](S(L, c[1])))].map((v, i) => `<td style="padding:10px 5px;border-top:2px solid ${TEAL};font-weight:bold;font-size:13.5px;text-align:${i ? 'right' : 'left'};white-space:${i ? 'nowrap' : 'normal'}${i === der + 1 ? ';color:' + TEAL : ''}">${esc(v)}</td>`).join('')}</tr>`;
   return `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;table-layout:fixed">${ent}<tbody>${groupes.map(lig).join('')}${tot}</tbody></table>`;
+}
+// Besoins, présentés en liste (lisible sur téléphone, 1er déc 2026) : pour chaque cagnotte, puis pour le total, une ligne par montant
+function listeBesoins(groupes, libTotal, cols) {
+  const der = cols.length - 1;
+  const lignes = (L, fort) => cols.map((c, i) => `<tr><td style="padding:6px 0;font-size:13px;color:${GRIS};border-bottom:1px solid ${TRAIT}">${esc(c[0])}</td><td style="padding:6px 0;font-size:${i === der ? 15 : 13.5}px;text-align:right;white-space:nowrap;border-bottom:1px solid ${TRAIT};${i === der ? 'font-weight:bold;color:' + TEAL : c[2] === moins ? 'color:#b45309' : ''}${fort && i !== der ? ';font-weight:bold' : ''}">${c[2](S(L, c[1]))}</td></tr>`).join('');
+  const bloc = (titre, sous, L, fort) => `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0 0 14px"><tr><td colspan="2" style="padding:0 0 6px;border-bottom:2px solid ${TEAL};font-size:14.5px;font-weight:bold;color:#14272a">${esc(titre)}${sous ? ` <span style="font-weight:normal;font-size:12px;color:${GRIS}">· ${esc(sous)}</span>` : ''}</td></tr>${lignes(L, fort)}</table>`;
+  const n = groupes.reduce((a, g) => a + g.paiements, 0);
+  const desc = g => { const autres = g.L.length - g.paiements; return (g.paiements ? nbP(g.paiements) : '') + (autres ? (g.paiements ? ' + ' : '') + autres + ' mouvement' + (autres > 1 ? 's' : '') + ' (remboursement, litige…)' : ''); };
+  return groupes.map(g => bloc(g.type, desc(g), g.L, false)).join('') + (groupes.length > 1 ? bloc(libTotal + ' (' + nbP(n) + ')', '', groupes.flatMap(g => g.L), true) : '');
 }
 // besoins d'avant la nouvelle règle dans le même virement : colonnes sans pourcentage fixe
 const fraisB = () => 'Prestataire', revB = M => 'À reverser (' + pc(100 - M.tauxBesoin - M.partAsso) + ' du don)';
