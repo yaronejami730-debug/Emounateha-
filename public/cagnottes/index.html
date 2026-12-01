@@ -27,6 +27,8 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
 .part:hover{background:linear-gradient(180deg,#fffadf 0%,#fbe7a2 16%,#f2d376 38%,#dcb04c 62%,#c3952f 82%,#e3c066 100%)}.part:active{transform:scale(.97)}
 .part:focus-visible{outline:3px solid #1f6a72;outline-offset:3px}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1080px;margin:0 auto;padding-right:44px}
+/* ordinateur : logo, « Retour au site / Partager la page » et téléphone regroupés au centre, avec de l'air entre eux */
+@media(min-width:801px){.hd{justify-content:center;gap:56px;padding-right:0}header .marque{margin-left:0}.hd .centre{margin:0}}
 .joindre{position:relative}
 .hd-act{display:flex;align-items:center;gap:16px}
 .retour{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 10px;border-radius:99px;border:1px solid rgba(255,255,255,.55);background:rgba(10,40,45,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff!important;text-decoration:none;font:600 12px/1 'EmouFr','EmouHe','Inter',serif;letter-spacing:.05em;transition:background .15s,border-color .15s}
@@ -163,6 +165,8 @@ html body{padding-bottom:0!important}html body footer.pied{padding-bottom:44px!i
     var place = function () {
       var b = document.querySelector('.bsd-haut'), j = document.querySelector('.joindre'), h = document.querySelector('header');
       if (!b || !j || !h) return false;
+      // ordinateur (Yarone, 1er déc 2026) : le bouton téléphone reste à côté de « Retour au site / Partager la page », au centre, pas sous ב״ה
+      if (matchMedia('(min-width:801px)').matches) { j.classList.remove('sous-bsd'); j.style.left = j.style.top = ''; return true; }
       var rb = b.getBoundingClientRect(), rh = h.getBoundingClientRect();
       j.classList.add('sous-bsd'); j.style.left = Math.round(rb.left + rb.width / 2 - rh.left - j.offsetWidth / 2) + 'px'; j.style.top = Math.round(rb.bottom - rh.top + 8) + 'px';
       return true;
