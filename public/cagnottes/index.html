@@ -71,19 +71,7 @@ html body{padding-bottom:0!important}html body footer.pied{padding-bottom:86px!i
 @media(max-width:700px){
   main{padding-left:0;padding-right:0}h1,.intro{padding:0 18px}
   .grille{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:4px 18px 12px;scroll-padding:0 18px;overscroll-behavior-x:contain}
-  .grille .cag{flex:0 0 72%;scroll-snap-align:start;padding:16px 15px 15px;gap:7px;border-radius:16px;border-top-width:3px}
-  .grille .cag h2{font-size:16px}
-  .grille .cag .pour{font-size:12px}
-  .grille .cag p{font-size:13px;line-height:1.5}
-  .grille .part{min-height:40px;padding:8px 20px;font-size:13.5px}
-  .grille .partager{width:40px;height:40px;flex:0 0 40px}
-  .grille{gap:10px}
-  main{padding-top:20px!important;padding-bottom:16px!important}
-  h1{font-size:22px!important;margin-bottom:4px}
-  .intro{font-size:13px;line-height:1.5;margin-bottom:16px}
-  .missions{margin-top:22px}
-  .missions h2{font-size:13px;margin-bottom:8px}
-  .pied{margin-top:18px!important}
+  .grille .cag{flex:0 0 82%;scroll-snap-align:start;min-height:260px}
   .grille .vide{flex:1 0 100%}
   .points{display:flex;justify-content:center;gap:8px;margin-top:10px}
   .points i{width:8px;height:8px;border-radius:50%;background:#cfdcdc;transition:background .2s,transform .2s}
@@ -154,7 +142,7 @@ html body{padding-bottom:0!important}html body footer.pied{padding-bottom:86px!i
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var g = document.getElementById('grille');
   // résumé de la cagnotte sur la carte (le texte entier est sur sa page) : environ 4 lignes, coupé sur un mot
-  var resume = function (t) { t = String(t || '').replace(/\s+/g, ' ').trim(); var max = innerWidth <= 700 ? 120 : 190; if (t.length <= max) return t; t = t.slice(0, max); return t.slice(0, Math.max(t.lastIndexOf(' '), max - 40)).replace(/[\s,;:.!–-]+$/, '') + '…'; };
+  var resume = function (t) { t = String(t || '').replace(/\s+/g, ' ').trim(); if (t.length <= 190) return t; t = t.slice(0, 190); return t.slice(0, Math.max(t.lastIndexOf(' '), 140)).replace(/[\s,;:.!–-]+$/, '') + '…'; };
   var vide = function (t) { g.innerHTML = '<p class="vide" style="grid-column:1/-1">' + t + '</p>'; };
   vide('Chargement des cagnottes…');
   fetch('/api/cagnottes', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
