@@ -59,7 +59,7 @@ function semainePrecedente(p) { const d = new Date(p.du + 'T12:00:00Z'); d.setUT
 // Calcul pur, à partir des mouvements de solde Stripe (montants en centimes). Aucune estimation : fee et net sont ceux de Stripe.
 function calculer(mouvements, taux = TAUX, recus = {}) {
   const lignes = [], ignores = {}, inconnus = {};
-  let brut = 0, frais = 0, rembourse = 0, litiges = 0, net = 0, nbDons = 0, netBesoin = 0, comBesoin = 0;
+  let brut = 0, frais = 0, rembourse = 0, litiges = 0, net = 0, nbDons = 0, netBesoin = 0, comBesoin = 0, brutBesoin = 0, personneBesoin = 0;
   for (const m of mouvements) {
     if (m.currency && String(m.currency).toLowerCase() !== 'eur') { inconnus['devise ' + m.currency] = (inconnus['devise ' + m.currency] || 0) + 1; continue; }
     const type = String(m.type || '');
@@ -67,14 +67,14 @@ function calculer(mouvements, taux = TAUX, recus = {}) {
     if (!genre) { if (HORS_BASE.has(type)) ignores[type] = (ignores[type] || 0) + 1; else inconnus[type] = (inconnus[type] || 0) + 1; continue; }
     const a = Math.round(Number(m.amount) || 0), f = Math.round(Number(m.fee) || 0), n = Math.round(Number(m.net) || 0);
     if (genre === 'don') { brut += a; nbDons++; } else if (genre === 'remboursement') rembourse += a; else litiges += a;
-    frais += f; net += n; const b = estBesoin(m, recus) && regleBesoin(m); if (b) { netBesoin += n; comBesoin += partsBesoin(a, n).prestataire; }
+    frais += f; net += n; const b = estBesoin(m, recus) && regleBesoin(m); if (b) { const pb = partsBesoin(a, n); netBesoin += n; comBesoin += pb.prestataire; personneBesoin += pb.personne; if (genre === 'don') brutBesoin += a; }
     lignes.push({ besoin: b, id: m.id, at: new Date((m.created || 0) * 1000).toISOString(), jour: parisJour((m.created || 0) * 1000), genre, description: String(m.description || '').slice(0, 140), brut: a, frais: f, net: n });
   }
   lignes.sort((x, y) => x.at.localeCompare(y.at));
   const base = net, commission = base > 0 ? Math.round((net - netBesoin) * taux / 100) + comBesoin : 0;
   // contrôle : la somme des lignes doit redonner exactement le net (au centime)
   const controle = brut + rembourse + litiges - frais === net;
-  return { taux, tauxBesoin: TAUX_BESOIN, netBesoin, comBesoin, netGeneral: net - netBesoin, nbDons, nbLignes: lignes.length, brut, frais, rembourse, litiges, net, base, commission, resteAssociation: net - commission, controle, ignores, inconnus, lignes };
+  return { taux, tauxBesoin: TAUX_BESOIN, netBesoin, comBesoin, brutBesoin, personneBesoin, netGeneral: net - netBesoin, nbDons, nbLignes: lignes.length, brut, frais, rembourse, litiges, net, base, commission, resteAssociation: net - commission, controle, ignores, inconnus, lignes };
 }
 
 // trop-perçu sur les besoins déjà facturés à 7 % : dû au total, déjà déduit, reste à déduire (centimes)
@@ -156,7 +156,7 @@ function echu(p, maintenant, heure = HEURE) {
 function ligneVirement(p, mouvements, taux = TAUX, recus = {}) {
   const r = calculer(mouvements, taux, recus);
   let detail = []; try { detail = require('./virements').lignes(mouvements, recus); } catch (e) {}   // un paiement par ligne : date, donateur, objet, don, frais, net
-  return { detail, id: p.id, arrivee: p.arrival_date, montantVire: p.amount, nbDons: r.nbDons, brut: r.brut, frais: r.frais, rembourse: r.rembourse, litiges: r.litiges, net: r.net, netBesoin: r.netBesoin, comBesoin: r.comBesoin, commission: Math.round((r.net - r.netBesoin) * taux / 100) + r.comBesoin, controle: r.controle, inconnus: Object.keys(r.inconnus) };
+  return { detail, id: p.id, arrivee: p.arrival_date, montantVire: p.amount, nbDons: r.nbDons, brut: r.brut, frais: r.frais, rembourse: r.rembourse, litiges: r.litiges, net: r.net, netBesoin: r.netBesoin, comBesoin: r.comBesoin, brutBesoin: r.brutBesoin, personneBesoin: r.personneBesoin, commission: Math.round((r.net - r.netBesoin) * taux / 100) + r.comBesoin, controle: r.controle, inconnus: Object.keys(r.inconnus) };
 }
 // un paiement simple vu comme une facture pour la suite du calcul : payé, ouvert (à réessayer), en cours, ou annulé (libère ses virements)
 function depuisPaiement(pi) {
@@ -176,6 +176,10 @@ async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Da
   if (!actif) simuler = true;
   const out = { ok: true, mode: stripe2 && !simuler ? 'reel' : 'simulation', taux: TAUX, client: CLIENT };
   let pmSeule = null, pmId = null;
+  // le dernier jour du mois, après 20 h (Paris) : aucun prélèvement ni nouvel essai — la facture Abby du mois se fait ce soir-là et doit couvrir
+  // tous les débits du mois (une facture ne chevauche jamais deux mois) ; ce qui reste est prélevé le lendemain
+  { const j = parisJour(maintenant), [h, mi] = new Date(maintenant).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
+    if (lendemain(j).slice(8, 10) === '01' && h + mi / 60 >= 20 && !simuler) return { ...out, rien: 'dernier jour du mois après 20 h : prélèvement reporté à demain (facture du mois en cours)' }; }
   if (stripe2 && estLive(process.env.STRIPE_SECRET_KEY) !== estLive(process.env.STRIPE_COMMISSION_KEY)) return { ok: false, error: 'Les deux clés Stripe ne sont pas du même mode (test / réel) : rien n\'est fait.' };
   let factures = [];
   if (stripe2) {
@@ -224,13 +228,8 @@ async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Da
   Object.assign(out, { virements: lignes, ecartes, net, total, reste: dus.length - lot.length });
   if (!lignes.length) return { ...out, rien: 'aucun virement arrivé en banque à facturer' };
   if (total < MINIMUM) return { ...out, rien: 'total inférieur à 0,50 € : reporté avec les prochains virements' };
-  // trop-perçu des besoins facturés à 7 % : déduit de cette facture (jamais en dessous de 0, ni entre 0,01 € et 0,49 € que Stripe ne sait pas encaisser)
-  let deduit = 0;
-  if (stripe2) {
-    const a = await tropPercu(stripe, factures, recus);
-    deduit = Math.min(a.reste, Math.max(0, total - MINIMUM));   // le prélèvement garde au moins 0,50 € (minimum d'un paiement par carte) ; le reste du trop-perçu est déduit des suivants
-    out.avoir = { ...a, deduit, resteApres: a.reste - deduit }; out.aPayer = total - deduit;
-  }
+  // plus AUCUNE déduction sur un prélèvement (Yarone, 1er déc 2026) : un trop-perçu se règle par avoir + remboursement Stripe (abby.js)
+  const deduit = 0;
   if (!stripe2 || simuler) return out;
   // facture sur le compte du prestataire, payée tout de suite par la carte enregistrée
   const ids = lignes.map(l => l.id), cle = 'commission-' + require('crypto').createHash('sha256').update(CLIENT + '|' + ids.join(',') + '|' + Math.floor(maintenant / 3600000)).digest('hex').slice(0, 32), tx = String(TAUX).replace('.', ',');   // clé : deux passages simultanés tombent sur la même facture ; un nouvel essai une heure plus tard repart de zéro
@@ -239,7 +238,8 @@ async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Da
   // un SIMPLE PAIEMENT par carte sur le compte du prestataire (Yarone, 1er déc 2026) : AUCUNE facture Stripe. La seule facture est celle
   // de la semaine, émise par Abby (abby.js), qui reprend l'identifiant de chaque paiement. Le paiement garde la liste des virements qu'il couvre.
   const montant = total - deduit;
-  const meta = { commission: '1', lot: cle, dons: String(total - cagnottesTot), cagnottes: String(cagnottesTot), deduit: String(deduit), ...(deduit ? { avoir: String(deduit) } : {}), ...metaVirements(ids) };
+  const S = k => String(lignes.reduce((t, l) => t + (l[k] || 0), 0));
+  const meta = { commission: '1', lot: cle, dons: String(total - cagnottesTot), cagnottes: String(cagnottesTot), deduit: String(deduit), base_dons: String(lignes.reduce((t, l) => t + l.net - (l.netBesoin || 0), 0)), cag_brut: S('brutBesoin'), cag_net: S('netBesoin'), cag_88: S('personneBesoin'), ...metaVirements(ids) };
   let pi;
   try {
     pi = await stripe2.paymentIntents.create({ amount: montant, currency: 'eur', customer: CLIENT, payment_method: pmId, off_session: true, confirm: true,
@@ -441,20 +441,30 @@ function monter(app, { stripe, adminOk, mailer, load, save, pdfTampon, stripe2 =
     } catch (e) { console.error('commission/encaisser', e.message); res.status(502).json({ error: e.message }); }
   });
 
-  // Factures Abby (abby.js) : appelé chaque jour par le serveur du site. Une facture par période, jamais deux :
-  //  - régularisation des commissions déjà prélevées du 13/11/2026 (premier vrai prélèvement) au 29/11/2026 ;
-  //  - puis chaque semaine écoulée (lundi → dimanche), à partir de la semaine du 30/11/2026.
+  // Factures Abby (abby.js) : appelé chaque heure par le serveur du site (à partir de 10 h). Une facture par période, jamais deux :
+  //  - régularisation de novembre 2026 (avoir sur FAC-2026-0026 + nouvelle facture du 13 au 30/11 + remboursement du trop-perçu) ;
+  //  - puis chaque semaine écoulée (lundi → dimanche), coupée à la fin du mois, à partir du 1er déc 2026 ; la dernière période du mois est
+  //    facturée le soir du dernier jour (≥ 20 h 30).
   // ABBY_FACTURES = « brouillon » (défaut : préparée dans Abby, rien n'est envoyé) ou « envoi » (finalisée, marquée payée, envoyée par Abby).
+  // Toute facture bloquée (débits ≠ total, base absente, déduction…) : e-mail d'alerte au prestataire.
   app.post('/api/admin/abby/facturer', async (req, res) => {
     if (!adminOk(req, res)) return;
     try {
       if (!stripe2) return res.json({ ok: true, fait: false, raison: 'STRIPE_COMMISSION_KEY absente : aucune facture Abby' });
       const ABBY = require('./abby'), ASSO = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'asso.config.json'), 'utf8'));
-      const periodes = [{ du: '2026-11-13', au: '2026-11-29' }], p = semainePrecedente(semaine(parisJour(Date.now())));
-      if (p.du >= '2026-11-30') periodes.push(p);
-      const out = [];
-      for (const periode of periodes) out.push({ periode, ...(await ABBY.facturer({ stripe2, clientStripe: CLIENT, periode, emailAsso: process.env.ABBY_EMAIL_ASSO || ASSO.email }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
-      res.setHeader('Cache-Control', 'no-store'); res.json({ ok: out.every(x => x.ok !== false), mode: process.env.ABBY_FACTURES || 'brouillon', factures: out });
+      const emailAsso = process.env.ABBY_EMAIL_ASSO || ASSO.email, out = [];
+      out.push({ periode: ABBY.NOVEMBRE, regularisation: true, ...(await ABBY.regulariser({ stripe, stripe2, clientStripe: CLIENT, recus: (load().receipts) || {}, emailAsso }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
+      for (const periode of ABBY.periodes(Date.now())) out.push({ periode, ...(await ABBY.facturer({ stripe2, clientStripe: CLIENT, periode, emailAsso }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
+      const ko = out.filter(x => x.ok === false), to = String(process.env.COMMISSION_EMAIL || '').trim();
+      if (ko.length && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
+        // pas d'écriture dans le fichier des dons ici (route hors verrou) : au plus une alerte au passage de 10 h et une à celui de 21 h
+        const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }));
+        if (h === 10 || h === 21) {
+          const t = 'Facture(s) Abby bloquée(s) — rien n\'a été finalisé ni envoyé :\n\n' + ko.map(x => '• Période du ' + x.periode.du + ' au ' + x.periode.au + ' : ' + x.raison).join('\n');
+          try { await mailer.send({ to, toName: 'Prestataire technique', subject: '⚠ Facture Abby bloquée — à vérifier', text: t, html: '<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">' + escH(t) + '</pre>' }); } catch (e) { console.error('abby alerte', e.message); }
+        }
+      }
+      res.setHeader('Cache-Control', 'no-store'); res.json({ ok: !ko.length, mode: process.env.ABBY_FACTURES || 'brouillon', factures: out.map(x => ({ ...x, contenu: x.contenu ? { total: x.contenu.total, raisons: x.contenu.raisons } : undefined })) });
     } catch (e) { console.error('abby/facturer', e.message); res.status(502).json({ error: e.message }); }
   });
 

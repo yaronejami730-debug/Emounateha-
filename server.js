@@ -690,13 +690,14 @@ async function encaisserCommission() {
 // Factures Abby de la commission (YJ SOLUTION → Émounatéha) : une fois par jour à partir de 10 h (Paris). Le serveur des dons ne fait qu'une facture
 // par semaine (et la régularisation du 13 au 29/11/2026), jamais deux ; en mode « brouillon », rien n'est envoyé à l'association.
 async function factureAbby() {
-  const s = db.settings, auj = parisDay(Date.now()) + ' r2'   /* changer ce repère (r3, r4…) relance un passage tout de suite après la mise en ligne */;
-  if (parisHour() < 10 || s.factureAbby === auj || s.factureAbby === auj + ' ' + parisHour()) return null;
-  s.factureAbby = auj + ' ' + parisHour(); save();
+  // un passage par HEURE à partir de 10 h (Yarone, 1er déc 2026) : la dernière facture du mois se fait le soir du dernier jour (≥ 20 h 30),
+  // et la régularisation de novembre avance dès que l'avoir est fait dans Abby. Chaque passage est sans effet s'il n'y a rien à faire.
+  const s = db.settings, cle = parisDay(Date.now()) + ' ' + parisHour() + ' r3';
+  if (parisHour() < 10 || s.factureAbby === cle) return null;
+  s.factureAbby = cle; save();
   try {
     const r = await fetch(DON_URL + '/api/admin/abby/facturer', { method: 'POST', headers: { 'content-type': 'application/json', ...cerfaSig('POST', '/api/admin/abby/facturer') }, body: '{}', signal: AbortSignal.timeout(90000) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) { s.factureAbby = auj; save(); }
     console.log('factures Abby', r.status, JSON.stringify({ mode: j.mode, factures: (j.factures || []).map(f => ({ periode: f.periode, fait: f.fait, etat: f.etat, numero: f.numero, raison: f.raison })) , error: j.error }).slice(0, 800));
     return j;
   } catch (e) { console.error('factures Abby', e.message); return null; }
