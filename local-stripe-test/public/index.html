@@ -1158,6 +1158,7 @@ body:has(#fhPart) .dn-partz,body.camp .dn-partz,.embed .dn-partz{display:none}  
 .dn-pcard.add.on{border-style:solid!important;border-color:var(--gold)!important}
 
 /* don au nom d'une autre personne : message d'information et case d'accord */
+.dn-enfr{background:#f4f8f8;border:1px solid #d6e4e4;border-radius:14px;padding:12px 14px}.dn-enfr .dn-ck{margin-top:8px!important}
 .dn-proche{background:#fff8e1;border:1px solid #ecdca0;border-radius:14px;padding:12px 14px}
 .dn-proche p{margin:0;font-size:13.5px;line-height:1.55;color:#5c4a12}
 .dn-proche.lie{background:#effaf3;border-color:#bfe3cf}.dn-proche.lie p{color:#1d5a3b}
@@ -1281,6 +1282,9 @@ body:has(#fhPart) .dn-partz,body.camp .dn-partz,.embed .dn-partz{display:none}  
         </div>
         <div><label for="cp">Code postal</label><input id="cp" maxlength="10" autocomplete="postal-code"></div>
         <div><label for="ville">Ville</label><input id="ville" autocomplete="address-level2"></div>
+        <div class="dn-full dn-enfr" id="gFrance" hidden><div class="dn-lab" style="margin-top:0">Votre adresse est-elle en France ?</div>
+          <label class="dn-ck"><input type="radio" name="enFr" value="oui"><span>Oui<small>outre-mer compris : Guadeloupe, Martinique, Guyane, Réunion, Mayotte…</small></span></label>
+          <label class="dn-ck"><input type="radio" name="enFr" value="non"><span>Non<small>vous recevrez une attestation de paiement, pas de reçu fiscal</small></span></label></div>
         <div id="gTel"><label for="tel">Téléphone <span style="font-weight:400;color:#51666a">(facultatif)</span></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel"></div>
         <div id="gPEmail" hidden><label for="pEmail">Email de cette personne</label><input id="pEmail" type="email" inputmode="email" autocomplete="off"></div>
         <div class="dn-full dn-proche" id="gProche" hidden><p id="prNote"></p><label class="dn-ck" id="prAccordRow"><input id="pAccord" type="checkbox"><span>Je confirme que cette personne est d'accord pour qu'un reçu fiscal soit établi à son nom.</span></label></div>
@@ -1421,7 +1425,7 @@ function upSum() {
   $('sWho').textContent = who || '—';
 }
 function mark() { document.querySelectorAll('#amts button').forEach(b => b.classList.toggle('on', b.dataset.v === $('montant').value.trim())); }
-function setType(ent) { document.querySelector('input[name=type][value=' + (ent ? 'entreprise' : 'particulier') + ']').checked = true; $('gPart').style.display = ent ? 'none' : 'grid'; $('gEnt').style.display = ent ? 'grid' : 'none'; $('gTel').style.display = ent ? 'none' : ''; guestProsRender(); }
+function setType(ent) { document.querySelector('input[name=type][value=' + (ent ? 'entreprise' : 'particulier') + ']').checked = true; $('gPart').style.display = ent ? 'none' : 'grid'; $('gEnt').style.display = ent ? 'grid' : 'none'; $('gTel').style.display = ent ? 'none' : ''; guestProsRender(); upFrance(); }
 // professionnel non connecté : plusieurs sociétés mémorisées sur cet appareil, « Ajouter une autre société »
 let guestPros = []; try { guestPros = JSON.parse(localStorage.getItem('dn_pros') || '[]'); if (!Array.isArray(guestPros)) guestPros = []; } catch (e) { guestPros = []; }
 let guestCur = -1;
@@ -1956,7 +1960,7 @@ $('acctLogout').onclick = async () => { try { await api('POST', '/api/auth/logou
       act = -1; render();
     } catch (e) { if (e.name !== 'AbortError') close(); }
   }
-  function pick(it) { if (!it) return; inp.value = it.rue; $('cp').value = it.cp; $('ville').value = it.ville; close(); upSum(); }
+  function pick(it) { if (!it) return; inp.value = it.rue; $('cp').value = it.cp; $('ville').value = it.ville; close(); adrBan = true; upFrance(); upSum(); }
   inp.addEventListener('input', () => { clearTimeout(t); const q = inp.value.trim(); if (q.length < 3) { close(); return; } t = setTimeout(() => search(q), 220); });
   inp.addEventListener('keydown', e => {
     if (list.hidden) return;
@@ -1991,7 +1995,7 @@ const AMB = (() => { const k = 'emAmb'; let v = (new URLSearchParams(location.se
   return v; })();
 function body() {
   return { amb: AMB, ...(BESOIN ? { besoin: BESOIN.slug, afficherNom: !!($('bsNom') && $('bsNom').checked) } : {}), attr: ATTR, type: document.querySelector('input[name=type]:checked').value, prenom: $('prenom').value, nom: $('nom').value, raisonSociale: $('rs').value, siren: $('siren').value,
-    adresse: $('adr').value, cp: $('cp').value, ville: $('ville').value, tel: $('tel').value, email: $('email').value, montant: $('montant').value, ...(me && curPr && curPr !== 'new' ? { procheId: curPr } : {}),
+    adresse: $('adr').value, cp: $('cp').value, ville: $('ville').value, enFrance: enFranceDe(), tel: $('tel').value, email: $('email').value, montant: $('montant').value, ...(me && curPr && curPr !== 'new' ? { procheId: curPr } : {}),
     mode: $('mode').value, dateDon: $('dt').value, envoyerEmail: $('env').checked,
     frequence: document.querySelector('input[name=freq]:checked').value, duree: document.querySelector('input[name=duree]:checked').value, repartition: document.querySelector('input[name=repart]:checked').value, affectation: $('aff').value, saveProfile: !!(me && $('saveProf').checked && !curPr),
     ...(!$('actBox').hidden ? { lignes: Object.entries(ACTS).map(([id, m]) => ({ id, montant: m })), libre: $('libre').value } : {}) };
@@ -2009,15 +2013,25 @@ function check1() {
   }
   if (nf($('montant').value) < 1) throw new Error('Choisissez un montant (1 € minimum).');
 }
-let cpHorsFrance = null;   // code postal sans 5 chiffres déjà confirmé par un second appui (donateur hors de France)
-function check2(sonde) {   // sonde = simple essai silencieux : ne compte pas comme un premier appui
+// Adresse en France ? (Yarone, 1er déc 2026) : adresse choisie dans les suggestions de la Base Adresse Nationale = France (reçu fiscal) ;
+// adresse tapée à la main → question « Votre adresse est-elle en France ? » : Non = attestation de paiement, pas de reçu fiscal.
+var adrBan = false;   // var : lu par setType() avant cette ligne
+const enFrRep = () => { const r = document.querySelector('input[name=enFr]:checked'); return r ? r.value : ''; };
+function upFrance() { const g = $('gFrance'); if (g) g.hidden = isEnt() || adrBan; }
+['adr', 'cp', 'ville'].forEach(id => $(id).addEventListener('input', () => { if (adrBan) { adrBan = false; document.querySelectorAll('input[name=enFr]').forEach(x => { x.checked = false; }); } upFrance(); }));
+document.querySelectorAll('input[name=type]').forEach(x => x.addEventListener('change', upFrance)); upFrance();
+const enFranceDe = () => isEnt() ? '' : (adrBan ? 'ban' : enFrRep());
+function check2(sonde) {   // sonde = simple essai silencieux (ne montre rien)
   if (isEnt() ? !$('rs').value.trim() : !($('prenom').value.trim() && $('nom').value.trim())) throw new Error(isEnt() ? 'Indiquez la raison sociale.' : 'Indiquez votre prénom et votre nom.');
   if (isEnt() && !/^\d{9}$/.test($('siren').value.replace(/\s/g, ''))) throw new Error('Indiquez le SIREN de votre structure (9 chiffres).');
   if ($('adr').value.trim().length < 3) throw new Error('Indiquez votre adresse.');
-  { const cpv = $('cp').value.trim();   // code postal étranger accepté : le reçu part, le mail prévient (adresse-fr.js)
+  { const cpv = $('cp').value.trim();   // code postal étranger accepté (attestation de paiement, adresse-fr.js)
     if (!/^[A-Za-z0-9 -]{0,10}$/.test(cpv)) throw new Error('Code postal : 10 caractères au plus (lettres, chiffres).');
-    // faute de frappe d'un donateur français (« 6900 », champ vide) : on redemande 5 chiffres ; un donateur hors de France confirme en appuyant une seconde fois
-    if (!/^\d{5}$/.test(cpv.replace(/\s/g, '')) && cpHorsFrance !== cpv) { if (!sonde) cpHorsFrance = cpv; throw new Error('Code postal français : 5 chiffres. Si vous habitez hors de France, appuyez de nouveau sur le bouton pour continuer.'); } }
+    if (!isEnt() && !adrBan) {
+      if (!enFrRep()) { if (!sonde) { $('gFrance').hidden = false; $('gFrance').scrollIntoView({ block: 'center', behavior: 'smooth' }); } throw new Error('Votre adresse est-elle en France ? Répondez Oui ou Non.'); }
+      if (enFrRep() === 'oui' && !/^\d{5}$/.test(cpv.replace(/\s/g, ''))) throw new Error('Code postal français : 5 chiffres.');
+    }
+    if (isEnt() && !/^\d{5}$/.test(cpv.replace(/\s/g, ''))) throw new Error('Code postal français : 5 chiffres.'); }
   if ($('ville').value.trim().length < 2) throw new Error('Indiquez la ville.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('email').value.trim())) throw new Error('Email invalide.');
   if (me && curPr && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('pEmail').value.trim())) throw new Error('Indiquez l\'email de cette personne.');

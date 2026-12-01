@@ -57,6 +57,11 @@ function nextNumero(annee) { // les reçus TEST gardent leur propre compteur
   const k = 'reel-' + annee; d.counters[k] = Math.max(d.counters[k] || 0, DEPART[annee] || 0) + 1; save(d);
   return `${PREFIX || 'A'}${annee}/${String(d.counters[k]).padStart(5, '0')}`;
 }
+// attestations de paiement (donateur hors de France) : leur PROPRE numérotation, la suite des reçus fiscaux n'est jamais touchée
+function nextNumeroAttestation(annee) {
+  const d = load(), k = (PREFIX === 'TEST' ? 'test-att-' : 'att-') + annee; d.counters[k] = (d.counters[k] || 0) + 1; save(d);
+  return `${PREFIX === 'TEST' ? 'TEST-' : ''}ATT${annee}/${String(d.counters[k]).padStart(5, '0')}`;
+}
 const nomFichier = n => String(n).replace(/[^A-Za-z0-9-]+/g, '-');
 
 // --- validation ---
@@ -139,7 +144,9 @@ function validerDonateur(b, cookie) {   // cookie : en-tête Cookie de la requê
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error('Email invalide');
   const montant = Math.round(Number(String(b.montant).replace(',', '.')) * 100);
   if (!Number.isInteger(montant) || montant < 100 || montant > 99999900) throw new Error('Montant invalide (de 1 € à 999 999 €)');
-  return { type, nom, siren: type === 'entreprise' ? siren : '', adresse: `${rue}, ${cp} ${ville}`, ville, email, montant, langue: adresseFr.langue({ prenom: b.prenom, nom: b.nom, raisonSociale: b.raisonSociale, adresse: rue, ville }, cookie), form: { prenom: clean(b.prenom, 60), nom: clean(b.nom, 60), raisonSociale: clean(b.raisonSociale, 120), siren, adresse: rue, cp, ville, tel: type === 'entreprise' ? '' : clean(b.tel, 24) } };
+  // « Votre adresse est-elle en France ? » : ban = adresse choisie dans les suggestions (France), oui / non = réponse du donateur ; vide = reçu fiscal (anciens appels)
+  const enFrance = type === 'entreprise' ? '' : (['ban', 'oui', 'non'].includes(b.enFrance) ? b.enFrance : '');
+  return { type, nom, siren: type === 'entreprise' ? siren : '', enFrance, adresse: `${rue}, ${cp} ${ville}`, ville, email, montant, langue: adresseFr.langue({ prenom: b.prenom, nom: b.nom, raisonSociale: b.raisonSociale, adresse: rue, ville }, cookie), form: { prenom: clean(b.prenom, 60), nom: clean(b.nom, 60), raisonSociale: clean(b.raisonSociale, 120), siren, adresse: rue, cp, ville, tel: type === 'entreprise' ? '' : clean(b.tel, 24) } };
 }
 
 // --- reçu : HTML -> PDF (Chrome) ---
@@ -184,7 +191,7 @@ function remplir(don, numero, { signe, modele } = {}) {
     modeCourt: /Esp[eè]ces/i.test(don.mode) ? 'Espèces' : /Ch[eè]que/i.test(don.mode) ? 'Chèque' : /Virement/i.test(don.mode) ? 'Virement' : /paypal/i.test(don.mode) ? 'PayPal' : /klarna/i.test(don.mode) ? 'Klarna' : /SEPA/i.test(don.mode) ? 'Prélèvement SEPA' : /Apple Pay/i.test(don.mode) ? 'Carte bancaire (Apple Pay)' : /Google Pay/i.test(don.mode) ? 'Carte bancaire (Google Pay)' : 'Carte bancaire', modeEsp: /Esp[eè]ces/i.test(don.mode) ? OK : '', modeChq: /Ch[eè]que/i.test(don.mode) ? OK : '', modeVir: /Esp[eè]ces|Ch[eè]que/i.test(don.mode) ? '' : OK,
     blocSignature: sig, piedPage: esc(`Reçu cerfa généré par ${ASSO.nom}`), testDisplay: process.env.NO_TEST_BANNER || PREFIX !== 'TEST' ? 'display:none' : ''
   };
-  let html = fs.readFileSync(modeleDe(modele), 'utf8'); for (const [k, val] of Object.entries(v)) html = html.split(`{{${k}}}`).join(val); return html;
+  let html = fs.readFileSync(don.attestation ? path.join(__dirname, 'templates', 'attestation.html') : modeleDe(modele), 'utf8'); for (const [k, val] of Object.entries(v)) html = html.split(`{{${k}}}`).join(val); return html;
 }
 let browserP = null;
 const browser = () => browserP || (browserP = (async () => {
@@ -224,12 +231,14 @@ async function envoyer({ to, numero, pdfFile, nom, affectation: aff, mensuel, do
   if (don && !mailer.isFake(to)) {     // vraie adresse : email Brevo (modèle unique pour tous les dons), reçu en pièce jointe
     const m = await mailer.donEmail({ prenom: don.type === 'entreprise' ? '' : (don.form && don.form.prenom) || '', montant: don.montant, dateDon: don.dateDon, affectation: don.affectation, mode: don.mode.replace(/^Carte bancaire \(Stripe, test\)/, 'Paiement en ligne'), numero, mensuel: don.mensuel, echeance: don.echeance, remplace: don.remplace || '', excuses: !!don.excuses, club: clubDe(don.besoin),
       avis: adresseFr.avertissement(don, { asso: ASSO.nom, contact: [ASSO.telephone, ASSO.email].filter(Boolean).join(' · ') }), spaceUrl: process.env.PUBLIC_URL ? process.env.PUBLIC_URL.replace(/\/$/, '') + '/espace/' : '', test: PREFIX === 'TEST' });
-    if (m) { const r = await mailer.send({ to, toName: nom, subject: m.subject, html: m.html, text: m.text, attachments: [{ name: `Recu-fiscal-${nomFichier(numero)}.pdf`, content: vault.readFile(pdfFile).toString('base64') }] }); if (r.sent) return { sent: true, messageId: r.messageId, brevo: true }; }
+    if (m && don.attestation) { const att = t => t.replace(/[Rr]eçu fiscal/g, x => x[0] === 'R' ? 'Attestation de paiement' : 'attestation de paiement'); m.subject = att(m.subject); m.html = att(m.html); m.text = att(m.text); }   // hors de France : jamais le mot « reçu fiscal »
+    if (m) { const r = await mailer.send({ to, toName: nom, subject: m.subject, html: m.html, text: m.text, attachments: [{ name: `${don.attestation ? 'Attestation-paiement' : 'Recu-fiscal'}-${nomFichier(numero)}.pdf`, content: vault.readFile(pdfFile).toString('base64') }] }); if (r.sent) return { sent: true, messageId: r.messageId, brevo: true }; }
   }
   const avis = don ? adresseFr.avertissement(don, { asso: ASSO.nom, contact: [ASSO.telephone, ASSO.email].filter(Boolean).join(' · ') }) : null;
-  const subject = `${LIVE ? '' : '[TEST] '}Votre reçu fiscal ${numero} — ${ASSO.nom}`;
-  const text = `${avis ? avis.titre + '\n' + avis.texte + '\n\n' : ''}Bonjour ${nom},\n\nMerci pour votre don à ${ASSO.nom}. Vous trouverez ci-joint votre reçu fiscal ${numero}.${aff ? `\nAffectation de votre don : ${aff}.` : ''}${mensuel ? '\nVotre don est mensuel : un reçu vous sera adressé pour chaque prélèvement.' : ''}\n\n(Message de TEST : aucun argent réel, reçu sans valeur fiscale.)\n\nCordialement,\n${ASSO.nom}\n${ASSO.telephone} · ${ASSO.email}`;
-  const attachments = [{ filename: `Recu-fiscal-${nomFichier(numero)}.pdf`, content: vault.readFile(pdfFile), contentType: 'application/pdf' }];
+  const subject = `${LIVE ? '' : '[TEST] '}Votre ${don && don.attestation ? 'attestation de paiement' : 'reçu fiscal'} ${numero} — ${ASSO.nom}`;
+  let text = `${avis ? avis.titre + '\n' + avis.texte + '\n\n' : ''}Bonjour ${nom},\n\nMerci pour votre don à ${ASSO.nom}. Vous trouverez ci-joint votre reçu fiscal ${numero}.${aff ? `\nAffectation de votre don : ${aff}.` : ''}${mensuel ? '\nVotre don est mensuel : un reçu vous sera adressé pour chaque prélèvement.' : ''}\n\n(Message de TEST : aucun argent réel, reçu sans valeur fiscale.)\n\nCordialement,\n${ASSO.nom}\n${ASSO.telephone} · ${ASSO.email}`;
+  if (don && don.attestation) text = text.replace(/[Rr]eçu fiscal/g, x => x[0] === 'R' ? 'Attestation de paiement' : 'attestation de paiement');
+  const attachments = [{ filename: `${don && don.attestation ? 'Attestation-paiement' : 'Recu-fiscal'}-${nomFichier(numero)}.pdf`, content: vault.readFile(pdfFile), contentType: 'application/pdf' }];
   const from = process.env.MAIL_FROM || `${ASSO.nom} <${ASSO.email}>`;
   if (process.env.SMTP_HOST) {
     const t = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined });
@@ -267,15 +276,18 @@ async function assurerPdf(f) {
 const notifyAdmin = out => mailer.notifyAdminDon({ nom: out.nom, email: out.donorEmail, type: out.type, montant: out.montant, dateDon: out.dateDon, affectation: out.affectation, mode: out.mode, numero: out.numero, mensuel: out.mensuel, echeance: out.echeance, fin: out.fin, nb: out.nb, total: out.total, ambassadeur: out.ambassadeur, test: PREFIX === 'TEST' });
 async function fabriquer(don, { envoyerEmail, signeLe }) {
   const annee = new Date(don.dateDon).getFullYear();
-  const numero = nextNumero(annee);
+  const attestation = adresseFr.horsFrance(don);   // domicilié hors de France : attestation de paiement, pas de reçu fiscal
+  if (attestation) don.attestation = true;
+  const numero = attestation ? nextNumeroAttestation(annee) : nextNumero(annee);
   const file = path.join(RECUS, `recu_${nomFichier(numero)}_${crypto.randomBytes(3).toString('hex')}.pdf`);
   const fait = new Date().toISOString();
   const signe = signeLe || fait;   // reçu manuel : « Date et signature » = date choisie dans le formulaire (et non le jour où le reçu est fabriqué)
   // tout ce qui est imprimé sur le reçu et qui dépend du don : suffit à refabriquer le même reçu plus tard (le PDF lui-même n'est plus conservé en ligne)
-  const impr = { v: MODELE, signe, type: don.type === 'entreprise' ? 'entreprise' : 'particulier', nom: don.nom, adresse: don.adresse, siren: don.siren || '', montant: don.montant, mode: don.mode, dateDon: don.dateDon, mensuel: !!don.mensuel, echeance: don.echeance || 0, nb: don.nb || 0, remplace: don.remplace || '' };
+  const impr = { v: MODELE, signe, type: don.type === 'entreprise' ? 'entreprise' : 'particulier', nom: don.nom, adresse: don.adresse, siren: don.siren || '', montant: don.montant, mode: don.mode, dateDon: don.dateDon, mensuel: !!don.mensuel, echeance: don.echeance || 0, nb: don.nb || 0, remplace: don.remplace || '', ...(attestation ? { attestation: true } : {}) };
   await pdf(remplir(impr, numero, { signe, modele: MODELE }), file);
   const out = { impr, sha: crypto.createHash('sha256').update(vault.readFile(file)).digest('hex'), numero, pdf: (process.env.BASE_PATH || '') + '/recus/' + path.basename(file), file: path.basename(file), montant: don.montant, mode: don.mode, donorEmail: String(don.email || '').toLowerCase(), dateDon: don.dateDon, type: don.type, nom: don.nom, affectation: don.affectation, mensuel: !!don.mensuel, echeance: don.echeance, form: don.form, langue: don.langue || 'fr' };
   if (don.proche) { out.proche = don.proche; out.accordAt = don.accordAt || null; }
+  if (don.enFrance) out.enFrance = don.enFrance; if (attestation) out.attestation = true;
   out.email = envoyerEmail ? await envoyer({ to: don.email, numero, pdfFile: file, nom: don.nom, affectation: don.affectation, mensuel: don.mensuel, don }).catch(e => ({ error: e.message })) : { skipped: true };
   out.creeLe = signeLe ? signe : fait;   // reçu manuel : la date choisie partout (CRM, PDF) ; le vrai moment de fabrication reste noté dans fabriqueLe
   out.fabriqueLe = fait;   // moment où le reçu (PDF) a été fabriqué : l'ordre de création suit la numérotation
@@ -353,7 +365,7 @@ app.post('/webhook', express.raw({ type: 'application/json', limit: '1mb' }), as
         const sub = await stripe.subscriptions.retrieve(subId, { expand: ['default_payment_method'] }), cu = await stripe.customers.retrieve(inv.customer), m = sub.metadata || {}, ad = cu.address || {};
         const n = (await stripe.invoices.list({ subscription: sub.id, limit: 100 })).data.filter(i => i.status === 'paid').length;
         const out = await fabriquer({ type: m.type === 'entreprise' ? 'entreprise' : 'particulier', nom: cu.name, siren: m.siren || '', adresse: `${ad.line1 || ''}, ${ad.postal_code || ''} ${ad.city || ''}`, email: cu.email, montant: inv.amount_paid, mensuel: true, nb: m.nb ? +m.nb : 0, echeance: n,
-          mode: moyenDe(sub.default_payment_method && typeof sub.default_payment_method === 'object' ? sub.default_payment_method : null) + ' — don mensuel, échéance n°' + n, dateDon: new Date((inv.status_transitions.paid_at || inv.created) * 1000).toISOString(), affectation: m.affectation, langue: m.langue || 'fr', domicile: { cp: ad.postal_code || '', ville: ad.city || '' } }, { envoyerEmail: m.envoi === '1' });
+          mode: moyenDe(sub.default_payment_method && typeof sub.default_payment_method === 'object' ? sub.default_payment_method : null) + ' — don mensuel, échéance n°' + n, dateDon: new Date((inv.status_transitions.paid_at || inv.created) * 1000).toISOString(), affectation: m.affectation, langue: m.langue || 'fr', enFrance: m.en_france || '', domicile: { cp: ad.postal_code || '', ville: ad.city || '' } }, { envoyerEmail: m.envoi === '1' });
         out.affectation = m.affectation; out.mensuel = true; if (m.fin) out.fin = m.fin; if (m.nb) { out.nb = +m.nb; out.total = +m.total; } { const a = attrDe(m); if (Object.keys(a).length) { out.attr = a; out.attrRepeat = true; } }   // prélèvement suivant : même provenance que le 1er don
         if (m.ambassadeur) out.ambassadeur = m.ambassadeur;
         if (m.proche) { const pr = acc.prochesDe((load().users || {})[String(cu.email || '').toLowerCase()]).find(x => x.id === m.proche); out.proche = m.proche; if (pr && !pr.supprime && pr.lien) out.vuPar = pr.lien; }   // don mensuel au nom d'un proche relié
@@ -455,7 +467,7 @@ app.post('/api/intent', async (req, res) => {
       if (par < 100) throw new Error('Mensualité trop faible (au moins 1 € par mois) : choisissez une durée plus courte.');
       don.montant = par + reste;   // montant du 1er prélèvement
     }
-    const meta = { type: don.type, langue: don.langue || 'fr', donateur: don.nom.slice(0, 100), ville: don.ville.slice(0, 60), affectation: aff.slice(0, 80), frequence: mensuel ? 'mensuel' : 'ponctuel', ambassadeur: amb, ...(besoin ? { besoin: besoin.slug } : {}), ...(fin ? { fin } : {}), ...attrMeta(attr) };
+    const meta = { type: don.type, en_france: don.enFrance || '', langue: don.langue || 'fr', donateur: don.nom.slice(0, 100), ville: don.ville.slice(0, 60), affectation: aff.slice(0, 80), frequence: mensuel ? 'mensuel' : 'ponctuel', ambassadeur: amb, ...(besoin ? { besoin: besoin.slug } : {}), ...(fin ? { fin } : {}), ...attrMeta(attr) };
     // libellé visible dans Stripe, sur chaque paiement : à quoi le don est destiné (action, fête, « là où le besoin est le plus grand », ou la cagnotte)
     const libelle = (`Don ${mensuel ? (nb ? 'en ' + nb + ' fois ' : 'mensuel ') : ''}${ASSO.nom}${T} — ` + (besoin ? (besoin.campagne ? besoin.campagne.etiquette : 'Besoin') + ' : ' + besoin.titre + ' (' + besoin.slug + ')' : aff)).slice(0, 240);
     // moyens proposés : carte (Apple Pay et Google Pay passent par la carte), PayPal, Klarna, prélèvement SEPA ; si un moyen n'est pas activé sur le compte Stripe, on essaie sans lui (jamais sans la carte)
@@ -581,7 +593,7 @@ app.post('/api/me/receipts/:ref/corriger', async (req, res) => {
       maj(u, d); r.form = { ...r.form, tel: form.tel, emailProfil }; delete r.vuPar; acc.relier(d); save(d);   // seuls l'email ou le téléphone de la personne changent : pas de nouveau reçu, le profil est corrigé
       return res.json({ ok: true, profilSeul: true });
     }
-    const don = { type: r.type, langue: r.langue || 'fr', nom: ent ? form.raisonSociale : form.prenom + ' ' + form.nom.toUpperCase(), siren: ent ? form.siren : '', adresse: `${form.adresse}, ${form.cp} ${form.ville}`, ville: form.ville, email: s.email, montant: r.montant, mode: r.mode, dateDon: r.dateDon, affectation: r.affectation, mensuel: r.mensuel, echeance: r.echeance, nb: r.nb, form, remplace: r.numero, proche: r.proche, accordAt: r.accordAt };
+    const don = { type: r.type, langue: r.langue || 'fr', enFrance: r.enFrance || (r.attestation ? 'non' : ''), nom: ent ? form.raisonSociale : form.prenom + ' ' + form.nom.toUpperCase(), siren: ent ? form.siren : '', adresse: `${form.adresse}, ${form.cp} ${form.ville}`, ville: form.ville, email: s.email, montant: r.montant, mode: r.mode, dateDon: r.dateDon, affectation: r.affectation, mensuel: r.mensuel, echeance: r.echeance, nb: r.nb, form, remplace: r.numero, proche: r.proche, accordAt: r.accordAt };
     const out = await fabriquer(don, { envoyerEmail: true });
     const d2 = load(), cur = d2.receipts[ref], ancien = { numero: cur.numero, file: cur.file, nom: cur.nom, form: cur.form, at: Date.now(), ...(cur.impr ? { impr: cur.impr, sha: cur.sha } : {}) };
     Object.assign(cur, { numero: out.numero, pdf: out.pdf, file: out.file, impr: out.impr, sha: out.sha, nom: out.nom, form: out.form, email: out.email, remplace: ancien.numero, corrections: [...(cur.corrections || []), ancien] });

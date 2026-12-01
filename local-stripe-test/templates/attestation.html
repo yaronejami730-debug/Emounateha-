@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Cousine:wght@700&display=block">
+<meta charset="utf-8" />
+<title>Attestation de paiement {{numeroRecu}}</title>
+<!-- Attestation de paiement d'un don (donateur domicilié hors de France, décision de Yarone du 1er déc 2026).
+     Ce document N'EST PAS un reçu fiscal : il ne porte ni numéro Cerfa, ni article du CGI, ni case à cocher fiscale. -->
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fff; color-scheme: light; }
+  body { font-family: Arimo, Arial, 'Helvetica Neue', Helvetica, sans-serif; color: #111; font-size: 11.5px; line-height: 1.4; zoom: 0.8; width: 262.5mm; padding: 22mm 20mm 10mm; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 12px; border-bottom: 2px solid #111; }
+  .top .titre { flex: 1; font-weight: 700; font-size: 18px; line-height: 1.25; }
+  .top .titre small { display: block; margin-top: 6px; font-size: 11.5px; font-weight: 700; color: #b3261e; letter-spacing: .4px; }
+  .top .num { width: 70mm; text-align: right; }
+  .top .num .l { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #555; font-weight: 700; }
+  .top .num .n { margin-top: 6px; font-family: Cousine, 'Courier New', Courier, monospace; font-weight: 700; font-size: 17px; color: #1f6a72; }
+  .rempl { font-size: 8px; line-height: 1.25; color: #333; margin-top: 3px; font-weight: 600; }
+  .who { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 12px; }
+  .who .asso { width: 80mm; text-align: center; }
+  .who .asso img { height: 36mm; width: auto; display: block; margin: 0 auto; }
+  .who .asso b { display: block; margin-top: 6px; font-size: 12px; text-transform: uppercase; }
+  .who .don { width: 78mm; border-left: 3px solid #1f6a72; padding: 2px 0 2px 10px; font-weight: 700; font-size: 12px; line-height: 1.45; text-transform: uppercase; }
+  .box { border: 1px solid #bdbdbd; border-radius: 4px; margin-bottom: 9px; overflow: hidden; page-break-inside: avoid; }
+  .box h2 { margin: 0; background: #111; color: #fff; font-size: 11.5px; letter-spacing: 1.6px; text-transform: uppercase; padding: 7px 11px; font-weight: 700; line-height: 1.4; }
+  .box .in { padding: 8px 11px 9px; }
+  .row { display: flex; margin: 5px 0; align-items: baseline; }
+  .row .k { width: 52mm; flex: none; text-transform: uppercase; letter-spacing: .8px; font-size: 10.5px; color: #555; font-weight: 700; }
+  .row .v { font-weight: 700; font-size: 11.5px; }
+  .avis { border: 2px solid #b3261e; border-radius: 4px; padding: 10px 12px; margin: 4px 0 10px; font-size: 11.5px; line-height: 1.5; }
+  .avis b { color: #b3261e; }
+  .sig { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 14px; }
+  .sig .d { font-size: 11px; }
+  .sig .s { width: 70mm; text-align: center; }
+  .sig .s img { max-height: 24mm; max-width: 60mm; }
+  .pied { margin-top: 18px; padding-top: 8px; border-top: 1px solid #bdbdbd; font-size: 9.5px; color: #555; text-align: center; }
+  .test { position: fixed; top: 6mm; left: 0; right: 0; text-align: center; color: #b3261e; font-weight: 700; font-size: 13px; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div class="test" style="{{testDisplay}}">DOCUMENT D'ESSAI — SANS VALEUR</div>
+<div class="top">
+  <div class="titre">Attestation de paiement d'un don<small>CE DOCUMENT N'EST PAS UN REÇU FISCAL</small></div>
+  <div class="num"><div class="l">Attestation n°</div><div class="n">{{numeroRecu}}</div>{{mentionRemplace}}</div>
+</div>
+<div class="who">
+  <div class="asso"><img src="{{assoLogo}}" alt="" /><b>{{assoNom}}</b></div>
+  <div class="don">{{donateurBloc}}</div>
+</div>
+<div class="box"><h2>Organisme bénéficiaire</h2><div class="in">
+  <div class="row"><div class="k">Nom</div><div class="v">{{assoNomMin}}</div></div>
+  <div class="row"><div class="k">Adresse</div><div class="v">{{assoAdresse}}</div></div>
+  <div class="row"><div class="k">SIREN / RNA</div><div class="v">{{assoSiren}}</div></div>
+  <div class="row"><div class="k">Objet</div><div class="v">{{assoObjet}}</div></div>
+</div></div>
+<div class="box"><h2>Donateur</h2><div class="in">
+  <div class="row"><div class="k">Nom</div><div class="v">{{donateurNom}}</div></div>
+  <div class="row"><div class="k">Adresse</div><div class="v">{{donateurAdresse}}</div></div>
+</div></div>
+<div class="box"><h2>Paiement reçu</h2><div class="in">
+  <div class="row"><div class="k">Montant</div><div class="v">{{montantFigures}} € ({{montantLettres}})</div></div>
+  <div class="row"><div class="k">Date du versement</div><div class="v">{{dateVersement}}</div></div>
+  <div class="row"><div class="k">Mode de paiement</div><div class="v">{{modeCourt}}</div></div>
+  <div class="row"><div class="k">Nature</div><div class="v">{{periodicite}}</div></div>
+</div></div>
+<div class="avis"><b>Important.</b> Le donateur a déclaré être domicilié hors de France. {{assoNomMin}} atteste avoir reçu le paiement ci-dessus.
+Ce document n'est pas un reçu au sens des articles 200 et 238 bis du code général des impôts : il n'ouvre droit à aucune réduction d'impôt en France.
+En cas d'erreur sur le domicile, contactez-nous ({{assoContact}}) : un reçu fiscal sera établi à la place de cette attestation.</div>
+<div class="sig">
+  <div class="d">Fait le {{dateSignature}}</div>
+  <div class="s">{{blocSignature}}</div>
+</div>
+<div class="pied">{{piedPage}} — {{assoForme}} {{assoSiret}} — {{assoContact}}</div>
+</body>
+</html>

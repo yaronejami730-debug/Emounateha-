@@ -91,28 +91,33 @@ async function page(url, w, h, recul = RECUL_RELEVE) { const p = await browser.n
     ok(!p._err.length, 'aucune erreur JavaScript', p._err);
     await p.close();
   }
-  // Code postal du formulaire de don, en vrai navigateur (29 nov 2026) : une faute de frappe française est rattrapée ; un donateur hors de France
-  // confirme d'un second appui, et le paiement se prépare alors normalement (intention créée sur Stripe TEST, rien n'est payé).
+  // Adresse en France ? (règle du 1er déc 2026), en vrai navigateur : adresse choisie dans les suggestions = France, sans question ;
+  // adresse tapée à la main → « Votre adresse est-elle en France ? » ; Oui = reçu fiscal (code postal à 5 chiffres exigé) ; Non = attestation de paiement.
+  // Le paiement se prépare sur Stripe TEST, rien n'est payé.
   for (const [nom, w, h] of [['téléphone', 390, 780], ['ordinateur', 1280, 800]]) {
-    T('Code postal du formulaire de don, ' + nom);
-    for (const [cas, cp1, cp2, ville] of [['donateur français qui oublie un chiffre puis corrige', '6900', '69003', 'Lyon'], ['donateur hors de France qui confirme', 'SW1A 1AA', null, 'London'], ['donateur français, code postal correct', '75011', null, 'Paris']]) {
+    T('Adresse en France ? (formulaire de don, ' + nom + ')');
+    for (const [cas, cp1, cp2, ville, rep, attendu] of [['adresse française tapée à la main, « Oui », faute de frappe corrigée', '6900', '69003', 'Lyon', 'oui', 'oui'], ['adresse étrangère, « Non »', 'SW1A 1AA', null, 'London', 'non', 'non'], ['adresse choisie dans les suggestions', '75011', null, 'Paris', 'ban', 'ban']]) {
       const p = await page(B + '/', w, h);
       const remplir = (id, v) => p.evaluate((id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, id, v);
       await remplir('montant', '20');
       await p.evaluate(() => document.getElementById('go').click()); await wait(900);
       for (const [id, v] of [['prenom', 'Sarah'], ['nom', 'Lévy'], ['adr', '8 avenue Félix Faure'], ['cp', cp1], ['ville', ville], ['email', 'essai.cp@exemple.com']]) await remplir(id, v);
-      let intent = null; p.on('response', r => { if (/\/api\/intent(\?|$)/.test(r.url())) intent = r.status(); });
+      let intent = null, envoi = null; p.on('request', r => { if (/\/api\/intent(\?|$)/.test(r.url())) { try { envoi = JSON.parse(r.postData() || '{}'); } catch (e) {} } }); p.on('response', r => { if (/\/api\/intent(\?|$)/.test(r.url())) intent = r.status(); });
       const appuyer = async () => { await p.evaluate(() => document.getElementById('go').click()); await wait(700); return p.evaluate(() => document.getElementById('err').textContent); };
       const attendre = async () => { for (let k = 0; k < 60 && intent === null; k++) await wait(250); return intent; };
-      const messageApres = async () => { await wait(1500); return p.evaluate(() => { const e = document.getElementById('err'); return getComputedStyle(e).display === 'none' ? '' : e.textContent; }); };   // une fois le paiement prêt, le message a disparu
-      if (/^\d{5}$/.test(cp1)) { const m = await appuyer(); ok(await attendre() === 200 && !/Code postal/.test(m) && !/Code postal/.test(await messageApres()), cas + ' (' + cp1 + ') : un seul appui, le paiement se prépare', [intent, m]); }
-      else {
+      const question = () => p.evaluate(() => !document.getElementById('gFrance').hidden);
+      if (rep === 'ban') {   // suggestion choisie (même chemin que le clic sur une suggestion de la Base Adresse Nationale)
+        await p.evaluate(() => { adrBan = true; upFrance(); });
+        ok(!(await question()), cas + ' : aucune question posée');
+        await appuyer(); const st = await attendre();
+        ok(st === 200 && envoi && envoi.enFrance === 'ban', cas + ' : un seul appui, le paiement se prépare (reçu fiscal)', [st, envoi && envoi.enFrance]);
+      } else {
         const m1 = await appuyer();
-        ok(/Code postal français : 5 chiffres/.test(m1) && /hors de France/.test(m1) && intent === null, cas + ' (« ' + cp1 + ' ») : 1er appui → message « 5 chiffres / hors de France », aucun paiement lancé', [m1, intent]);
-        if (cp2) await remplir('cp', cp2);
-        await appuyer();
-        const st = await attendre(), m2 = await messageApres();
-        ok(st === 200 && !/Code postal/.test(m2), cas + ' : ' + (cp2 ? 'code corrigé (' + cp2 + ')' : '2e appui') + ' → le paiement se prépare, le message disparaît', [st, m2]);
+        ok(/Votre adresse est-elle en France/.test(m1) && await question() && intent === null, cas + ' : 1er appui → la question « Votre adresse est-elle en France ? » apparaît, aucun paiement lancé', [m1, intent]);
+        await p.evaluate(v => { document.querySelector('input[name=enFr][value=' + v + ']').click(); }, rep);
+        if (cp2) { const m2 = await appuyer(); ok(/Code postal français : 5 chiffres/.test(m2) && intent === null, cas + ' : « Oui » avec « ' + cp1 + ' » → « 5 chiffres », aucun paiement', [m2, intent]); await remplir('cp', cp2); await p.evaluate(() => { document.querySelector('input[name=enFr][value=oui]').click(); }); }
+        await appuyer(); const st = await attendre();
+        ok(st === 200 && envoi && envoi.enFrance === attendu, cas + ' : le paiement se prépare, réponse « ' + attendu + ' » envoyée' + (attendu === 'non' ? ' (attestation de paiement)' : ' (reçu fiscal)'), [st, envoi && envoi.enFrance]);
       }
       ok(!p._err.length, 'aucune erreur JavaScript', p._err);
       await p.close();

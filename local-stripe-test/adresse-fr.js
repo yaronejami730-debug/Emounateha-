@@ -76,20 +76,22 @@ function lieu(don) {
   const ms = [...adr.matchAll(/(?:^|,)\s*(\d{2}\s?\d{3})\s+([^,]+)/g)], m = ms[ms.length - 1];   // dernier « 5 chiffres + ville » (la rue peut contenir des virgules et des nombres)
   return m ? { cp: m[1], ville: m[2].trim() } : { cp: '', ville: adr.split(',').pop().trim() };
 }
+// RÈGLE (Yarone, 1er déc 2026) : donateur domicilié hors de France (outre-mer = France) → ATTESTATION DE PAIEMENT, pas de reçu fiscal.
+// C'est la réponse du donateur qui décide : adresse choisie dans les suggestions de la Base Adresse Nationale (« ban ») = France ;
+// adresse tapée à la main → le formulaire demande « Votre adresse est-elle en France ? » (« oui » / « non »). Sans réponse (anciens dons,
+// reçus du CRM) : reçu fiscal, comme avant. Don professionnel : SIREN obligatoire, entreprise française → toujours le reçu fiscal.
+const horsFrance = don => !!don && don.type !== 'entreprise' && don.enFrance === 'non';
 function avertissementBrut(don, { asso, contact } = {}) {
-  if (!don || don.type === 'entreprise') return null;    // don professionnel : SIREN obligatoire, donc entreprise française
-  const L = lieu(don); if (!L) return null;
-  const d = domicile(L);
-  if (d.france) return null;
-  const l = ['fr', 'en', 'he'].includes(don.langue) ? don.langue : 'fr', r = RAISONS[l][d.raison];
+  if (!horsFrance(don)) return null;
+  const l = ['fr', 'en', 'he'].includes(don.langue) ? don.langue : 'fr';
   // en hébreu (droite à gauche), le téléphone et l'e-mail restent écrits de gauche à droite (sinon « 06 69 67 07 70 » s'afficherait à l'envers)
   const c = contact ? ' (' + (l === 'he' ? '‪' + contact + '‬' : contact) + ')' : '';
   const T = {
-    fr: { titre: 'Important : votre reçu fiscal peut ne pas être valable', texte: `D'après l'adresse indiquée (${r}), il semble que vous soyez domicilié(e) hors de France. Nous vous envoyons quand même votre reçu fiscal (Cerfa), mais il peut ne pas être valable pour vous : la réduction d'impôt française ne concerne que les personnes domiciliées fiscalement en France. Ce reçu atteste en tout cas que ${asso} a bien reçu votre don. S'il s'agit d'une erreur, contactez-nous${c} : nous vous établirons un nouveau reçu.` },
-    en: { titre: 'Important: your tax receipt may not be valid', texte: `According to the address you entered (${r}), you appear to live outside France. We are still sending you your French tax receipt (Cerfa), but it may not be valid for you: the French tax reduction only applies to people whose tax residence is in France. In any case, this receipt confirms that ${asso} has received your donation. If this is a mistake, please contact us${c} and we will issue a new receipt.` },
-    he: { titre: 'חשוב: ייתכן שהקבלה לצורכי מס אינה תקפה עבורכם', texte: `לפי הכתובת שמסרתם (${r}), נראה שאתם מתגוררים מחוץ לצרפת. אנו שולחים לכם בכל זאת את הקבלה הצרפתית לצורכי מס (Cerfa), אך ייתכן שאינה תקפה עבורכם: ההטבה במס בצרפת חלה רק על מי שמקום מושבו לצורכי מס הוא בצרפת. הקבלה מאשרת בכל מקרה ש-${asso} קיבלה את תרומתכם. אם מדובר בטעות, צרו איתנו קשר${c} ונפיק לכם קבלה חדשה.` },
+    fr: { titre: 'Attestation de paiement : ce n\'est pas un reçu fiscal', texte: `Vous avez indiqué que votre adresse n'est pas en France. Vous recevez donc une attestation de paiement de votre don, et non un reçu fiscal (Cerfa) : elle n'ouvre droit à aucune réduction d'impôt en France. En cas d'erreur, contactez ${asso || 'l\'association'}${c} : nous établirons votre reçu fiscal.` },
+    en: { titre: 'Payment certificate: this is not a tax receipt', texte: `You stated that your address is not in France. You therefore receive a certificate of payment for your donation, not a French tax receipt (Cerfa): it gives no right to a French tax reduction. If this is a mistake, please contact ${asso || 'the association'}${c} and we will issue your tax receipt.` },
+    he: { titre: 'אישור תשלום: זו אינה קבלה לצורכי מס', texte: `ציינתם שכתובתכם אינה בצרפת. לכן תקבלו אישור תשלום על תרומתכם, ולא קבלה צרפתית לצורכי מס (Cerfa): היא אינה מזכה בהטבת מס בצרפת. אם נפלה טעות, צרו קשר עם ${asso || 'העמותה'}${c} ונפיק עבורכם קבלה לצורכי מס.` },
   };
-  return { langue: l, raison: d.raison, dir: l === 'he' ? 'rtl' : 'ltr', ...T[l] };
+  return { langue: l, raison: 'hors-france', attestation: true, dir: l === 'he' ? 'rtl' : 'ltr', ...T[l] };
 }
 
-module.exports = { normaliser, domicile, langue, avertissement };
+module.exports = { normaliser, domicile, langue, avertissement, horsFrance };

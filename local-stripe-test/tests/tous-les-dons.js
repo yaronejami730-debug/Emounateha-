@@ -59,22 +59,25 @@ async function don(body,carte='pm_card_visa'){const i=await call('POST','/api/in
   const m=b.match(/Content-Type: text\/plain[^\n]*\n(?:[^\n]+\n)*?Content-Transfer-Encoding: (\S+)\r?\n(?:[^\n]+\n)*?\r?\n([\s\S]*?)\r?\n--/i);if(!m)return '';   // partie texte du mail, selon son encodage
   return /base64/i.test(m[1])?Buffer.from(m[2].replace(/\s/g,''),'base64').toString('utf8'):Buffer.from(m[2].replace(/=\r?\n/g,'').replace(/=([0-9A-F]{2})/g,(q,h)=>String.fromCharCode(parseInt(h,16))),'latin1').toString('utf8')};
  const clientDe=async dd=>{const sb=dd.pi.invoice&&dd.pi.invoice.subscription;return sb?stripe.customers.retrieve(typeof sb.customer==='string'?sb.customer:sb.customer.id):null};
- d=await don({...P,cp:'SW1A 1AA',ville:'London',email:'john.smith@exemple.com'});r=d.f&&d.f.j;
- ok(d.i.st===200&&r&&r.numero&&d.pi.status==='succeeded','adresse britannique (SW1A 1AA London) : payé, reçu '+(r&&r.numero),[d.i,d.err&&d.err.message]);
- ok(/peut ne pas être valable/.test(mailDe(r))&&/hors de France/.test(mailDe(r)),'… et le mail du reçu prévient : « peut ne pas être valable … hors de France »',mailDe(r).slice(0,300));
- d=await don({...P,cp:'',ville:'Jérusalem',email:'david.cohen@exemple.com'});r=d.f&&d.f.j;
- ok(d.i.st===200&&r&&r.numero&&/peut ne pas être valable/.test(mailDe(r)),'sans code postal (Jérusalem) : payé, reçu '+(r&&r.numero)+', mail avec avertissement',[d.i,mailDe(r).slice(0,200)]);
- d=await don({...P,prenom:'שרה',cp:'9438614',ville:'ירושלים',email:'sara.levi@exemple.com'});r=d.f&&d.f.j;
- ok(d.i.st===200&&r&&r.numero&&/[֐-׿]{4,}/.test(mailDe(r))&&/Cerfa/.test(mailDe(r)),'formulaire rempli en hébreu (Jérusalem) : payé, reçu '+(r&&r.numero)+', avertissement en hébreu',[d.i,mailDe(r).slice(0,200)]);
- d=await don({...P,cp:'75011',ville:'Paris',email:'sarah.paris@exemple.com'});r=d.f&&d.f.j;
- ok(r&&r.numero&&mailDe(r).length>200&&!/peut ne pas être valable/.test(mailDe(r)),'donateur parisien (75011 Paris) : reçu '+(r&&r.numero)+', mail SANS avertissement',mailDe(r).slice(0,200));
- d=await don({...P,cp:'94210',ville:'La Varenne Saint Hilaire',email:'paul.varenne@exemple.com'});r=d.f&&d.f.j;
- ok(r&&r.numero&&mailDe(r).length>200&&!/peut ne pas être valable/.test(mailDe(r)),'nom d\'usage de la ville (94210 La Varenne Saint Hilaire) : mail SANS avertissement',mailDe(r).slice(0,200));
- d=await don({...P,frequence:'mensuel',montant:'26',cp:'NW1 6XE',ville:'London',email:'mary.jones@exemple.com'});r=d.f&&d.f.j;{const cu=await clientDe(d);
-  ok(d.i.st===200&&r&&r.numero&&cu&&cu.address&&cu.address.postal_code==='NW1 6XE'&&!cu.address.country&&cu.metadata.langue==='fr','don mensuel, adresse étrangère : abonnement créé, reçu '+(r&&r.numero)+', code postal gardé dans Stripe, pays non forcé à « FR »',[d.i,cu&&cu.address]);
-  ok(/peut ne pas être valable/.test(mailDe(r)),'… et le mail de la 1re mensualité prévient',mailDe(r).slice(0,200));}
+ // RÈGLE du 1er déc 2026 : adresse hors de France (réponse « Non ») = ATTESTATION DE PAIEMENT, jamais de reçu fiscal ; suggestion choisie ou « Oui » = reçu fiscal
+ const ATT=x=>!!(x&&/^TEST-ATT\d{4}\//.test(x.numero)),fisc=t=>/reçu fiscal/i.test(t);
+ d=await don({...P,cp:'SW1A 1AA',ville:'London',enFrance:'non',email:'john.smith@exemple.com'});r=d.f&&d.f.j;
+ ok(d.i.st===200&&d.pi.status==='succeeded'&&ATT(r),'adresse britannique, « Non, pas en France » : payé, ATTESTATION '+(r&&r.numero)+' (numérotation à part)',[d.i,r&&r.numero]);
+ ok(/attestation de paiement/i.test(mailDe(r))&&!fisc(mailDe(r))&&/n'est pas un reçu fiscal|aucune réduction d'impôt/i.test(mailDe(r)),'… mail : « attestation de paiement », jamais « reçu fiscal », aucune réduction d\'impôt',mailDe(r).slice(0,300));
+ d=await don({...P,prenom:'שרה',cp:'9438614',ville:'ירושלים',enFrance:'non',email:'sara.levi@exemple.com'});r=d.f&&d.f.j;
+ ok(d.i.st===200&&ATT(r)&&/[֐-׿]{4,}/.test(mailDe(r)),'formulaire en hébreu (Jérusalem), « Non » : attestation '+(r&&r.numero)+', explication en hébreu',[d.i,mailDe(r).slice(0,200)]);
+ d=await don({...P,cp:'75011',ville:'Paris',enFrance:'ban',email:'sarah.paris@exemple.com'});r=d.f&&d.f.j;
+ ok(r&&r.numero&&!ATT(r)&&mailDe(r).length>200&&!/attestation de paiement/i.test(mailDe(r)),'adresse choisie dans les suggestions (75011 Paris) : reçu fiscal '+(r&&r.numero),mailDe(r).slice(0,200));
+ d=await don({...P,cp:'97122',ville:'Baie-Mahault',enFrance:'oui',email:'marie.gp@exemple.com'});r=d.f&&d.f.j;
+ ok(r&&r.numero&&!ATT(r),'Guadeloupe tapée à la main, « Oui, en France » : reçu fiscal '+(r&&r.numero));
+ d=await don({...P,type:'entreprise',raisonSociale:'SARL ESSAI',siren:'732829320',enFrance:'non',email:'pro.essai@exemple.com'});r=d.f&&d.f.j;
+ ok(r&&r.numero&&!ATT(r),'don professionnel (SIREN = entreprise française) : toujours le reçu fiscal '+(r&&r.numero),[d.i,r&&r.numero]);
+ {const cerfaSuivant=(await don({...P,cp:'69003',ville:'Lyon',enFrance:'ban',email:'suite.lyon@exemple.com'})).f.j.numero;
+  ok(/^TEST-\d{4}-\d{4}$/.test(cerfaSuivant),'les attestations ne prennent aucun numéro de la suite des reçus fiscaux ('+cerfaSuivant+')',cerfaSuivant);}
+ d=await don({...P,frequence:'mensuel',montant:'26',cp:'NW1 6XE',ville:'London',enFrance:'non',email:'mary.jones@exemple.com'});r=d.f&&d.f.j;{const cu=await clientDe(d);
+  ok(d.i.st===200&&ATT(r)&&cu&&cu.address&&cu.address.postal_code==='NW1 6XE'&&!cu.address.country&&cu.metadata.langue==='fr'&&cu.metadata.en_france==='non','don mensuel hors de France : abonnement créé, attestation '+(r&&r.numero)+', réponse « Non » gardée dans Stripe pour les mensualités suivantes',[d.i,cu&&cu.address,cu&&cu.metadata]);}
  d=await don({...P,frequence:'mensuel',montant:'26',email:'paul.martin@exemple.com'});r=d.f&&d.f.j;{const cu=await clientDe(d);
-  ok(r&&r.numero&&cu&&cu.address&&cu.address.postal_code==='69003'&&cu.address.country==='FR'&&!/peut ne pas être valable/.test(mailDe(r)),'don mensuel français : code postal 69003 et pays FR dans Stripe, mail sans avertissement',cu&&cu.address);}
+  ok(r&&r.numero&&cu&&cu.address&&cu.address.postal_code==='69003'&&cu.address.country==='FR'&&!/attestation de paiement/i.test(mailDe(r)),'don mensuel français : code postal 69003 et pays FR dans Stripe, reçu fiscal',cu&&cu.address);}
  T('7. Paiement refusé');
  const avant=(await admin()).j.recus.length;
  d=await don(P,'pm_card_chargeDeclined');ok(d.err&&/declin|refus/i.test(d.err.message)&&!d.f,'carte refusée par la banque : le paiement échoue',d.err&&d.err.message);
@@ -95,7 +98,8 @@ async function don(body,carte='pm_card_visa'){const i=await call('POST','/api/in
  const jour=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'});
  for(const mode of ['Virement bancaire','Chèque','Espèces','Carte bancaire']){const m=await call('POST','/api/admin/recu',{...P,mode,dateDon:jour,montant:'180',envoyerEmail:false},sig('POST','/api/admin/recu'));ok(m.st===200&&m.j.numero,mode+' : reçu '+(m.j&&m.j.numero)+' créé',m)}
  L=(await admin()).j.recus;const man=L.filter(q=>q.source==='manuel');ok(man.length===4&&man.every(q=>!q.mail),'4 reçus manuels (dont carte bancaire), sans e-mail quand ce n\'est pas demandé',man.map(q=>[q.numero,q.mode,!!q.mail]));
- const tousNum=L.map(q=>q.numero).filter(n=>!/^TEST-?$/.test(n));const seq=tousNum.map(n=>Number(n.match(/(\d+)$/)[1])).sort((a,b)=>a-b);ok(new Set(seq).size===seq.length&&seq[seq.length-1]-seq[0]===seq.length-1,'en ligne et manuels partagent la même numérotation, sans trou ('+seq.length+' reçus, n° '+seq[0]+' à '+seq[seq.length-1]+')',seq);
+ const tousNum=L.map(q=>q.numero).filter(n=>!/^TEST-?$/.test(n)&&!/ATT\d{4}\//.test(n));const seq=tousNum.map(n=>Number(n.match(/(\d+)$/)[1])).sort((a,b)=>a-b);ok(new Set(seq).size===seq.length&&seq[seq.length-1]-seq[0]===seq.length-1,'reçus fiscaux en ligne et manuels : même numérotation, sans trou ('+seq.length+' reçus, n° '+seq[0]+' à '+seq[seq.length-1]+')',seq);
+ {const att=L.map(q=>q.numero).filter(n=>/ATT\d{4}\//.test(n)).map(n=>Number(n.match(/(\d+)$/)[1])).sort((a,b)=>a-b);ok(att.length>=3&&new Set(att).size===att.length&&att[att.length-1]-att[0]===att.length-1,'attestations de paiement : leur propre suite, sans trou ni doublon ('+att.join(', ')+')',att);}
  let z=await call('POST','/api/admin/recu',{...P,mode:'Bitcoin',dateDon:jour},sig('POST','/api/admin/recu'));ok(z.st===400,'mode de versement inconnu : refusé',z);
  z=await call('POST','/api/admin/recu',{...P,mode:'Chèque',dateDon:'2099-01-01'},sig('POST','/api/admin/recu'));ok(z.st===400,'date dans le futur : refusée',z);
  z=await call('POST','/api/admin/recu',{...P,mode:'Chèque',dateDon:jour});ok(z.st===401,'créer un reçu manuel sans autorisation : refusé (401)',z.st);
