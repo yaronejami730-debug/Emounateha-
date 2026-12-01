@@ -32,16 +32,16 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
 .feuille{position:absolute;left:0;bottom:calc(100% + 8px);z-index:40;background:#fff;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.2);padding:6px;display:flex;flex-direction:column;min-width:180px}
 .feuille a,.feuille button{display:flex;align-items:center;min-height:44px;padding:0 14px;border:0;background:none;border-radius:10px;color:#1b3a3e;text-decoration:none;font:600 14px 'EmouFr','EmouHe','Inter',serif;text-align:left;cursor:pointer}
 .feuille a:hover,.feuille button:hover{background:#f1f6f6}
-.missions{margin-top:46px;text-align:center}
-.missions h2{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(22px,5vw,28px);color:#1f6a72;margin-bottom:6px}
-.carres{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:1080px;margin:0 auto}
-.carres a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:16px 10px 14px;background:#fff;border:1px solid #e1e9e9;border-radius:16px;text-decoration:none;color:#1b3a3e;box-shadow:0 4px 12px rgba(20,39,42,.05);transition:transform .15s,box-shadow .15s;min-height:44px}
-.carres a:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(20,39,42,.1)}
-.carres a:focus-visible{outline:3px solid #d0a848;outline-offset:3px}
-.carres img{width:56px;height:56px;object-fit:contain}.carres img.rond{border-radius:50%;background:#fff}
-.carres span{font:700 14px/1.25 'EmouFr','EmouHe','Inter',serif;color:#1f6a72}
-.carres small{display:block;margin-top:3px;font-weight:500;font-size:12px;color:#5a7175}
-@media(max-width:700px){.missions{padding:0 18px}.carres{grid-template-columns:repeat(2,1fr)}.hd{padding-right:40px}.tel span{display:none}.tel{padding:8px 12px}.bts{flex-wrap:nowrap}.partager{width:46px;height:46px;padding:0;justify-content:center;flex:0 0 46px}.partager span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.missions{margin-top:34px;text-align:center}
+.missions h2{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:15px;letter-spacing:.06em;color:#5a7175;margin-bottom:10px}
+.carres{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:1080px;margin:0 auto}
+.carres a{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:84px;min-height:78px;padding:8px 4px;background:#fff;border:1px solid #e6eded;border-radius:12px;text-decoration:none;color:#1f6a72;transition:border-color .15s,transform .15s}
+.carres a:hover{border-color:#d0a848;transform:translateY(-1px)}
+.carres a:focus-visible{outline:3px solid #d0a848;outline-offset:2px}
+.carres img{width:32px;height:32px;object-fit:contain}.carres img.rond{border-radius:50%;background:#fff}
+.carres span{font:700 10.5px/1.2 'EmouFr','EmouHe','Inter',serif;color:#1f6a72;text-align:center}
+.carres small{display:none}
+@media(max-width:700px){.missions{padding:0}.carres{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:2px 0 8px;scroll-snap-type:x proximity;scroll-padding:0 18px}.carres a:first-child{margin-left:18px}.carres::after{content:'';flex:0 0 10px}.carres a{scroll-snap-align:start}.hd{padding-right:40px}.tel span{display:none}.tel{padding:8px 12px}.bts{flex-wrap:nowrap}.partager{width:46px;height:46px;padding:0;justify-content:center;flex:0 0 46px}.partager span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .vide{text-align:center;color:#5a7175;background:#fff;border:1px solid #e1e9e9;border-radius:16px;padding:26px 18px}
 .pied{background:#1f6a72 url(/header.jpg) center/cover;color:#eaf3f3;text-align:center;padding:42px 22px 26px;margin-top:20px}
 .pied .lg{display:inline-flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none;color:#f3e08f;font:700 20px/1.2 'EmouFr','EmouHe','Inter',serif;letter-spacing:.06em}
@@ -100,14 +100,13 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
   <div class="points" id="points" aria-hidden="true"></div>
   <section class="missions" aria-labelledby="mt">
     <h2 id="mt">Nos missions</h2>
-    <p class="intro">Vous pouvez aussi soutenir chacune de nos actions : touchez une mission pour la découvrir et participer.</p>
-    <div class="carres">
-      <a href="/colis/"><img src="/tuiles/colis.png?v=4" alt="" width="56" height="56" loading="lazy"><span>Colis de Chabbat<small>et de fêtes, aux familles</small></span></a>
-      <a href="/un-toit-sur-la-tete/"><img src="/tuiles/act-toit.png?v=3" alt="" width="56" height="56" loading="lazy"><span>Un toit sur la tête<small>Hébergement d'urgence</small></span></a>
-      <a href="/vetements-et-soins/"><img src="/tuiles/act-vetements.png?v=3" alt="" width="56" height="56" loading="lazy"><span>Vêtements et soins<small>Pour les plus démunis</small></span></a>
-      <a href="/reinsertion-sociale/"><img src="/tuiles/act-reinsertion.png?v=3" alt="" width="56" height="56" loading="lazy"><span>Réinsertion sociale<small>Vers l'emploi</small></span></a>
-      <a href="/soutien-moral-et-financier/"><img src="/tuiles/act-soutien.png?v=3" alt="" width="56" height="56" loading="lazy"><span>Soutien moral et financier<small>Écoute · Aide concrète</small></span></a>
-      <a href="/torah/"><img src="/tuiles/torah.png?v=4" alt="" width="56" height="56" loading="lazy"><span>Diffusion de la Torah<small>Vidéo et cours chaque jour</small></span></a>
+        <div class="carres">
+      <a href="/colis/"><img src="/tuiles/colis.png?v=4" alt="" width="56" height="56" loading="lazy"><span>Colis<small>et de fêtes, aux familles</small></span></a>
+      <a href="/un-toit-sur-la-tete/"><img src="/tuiles/act-toit.png?v=3" alt="" width="56" height="56" loading="lazy"><span>Un toit<small>Hébergement d'urgence</small></span></a>
+      <a href="/vetements-et-soins/"><img src="/tuiles/act-vetements.png?v=3" alt="" width="56" height="56" loading="lazy"><span>Vêtements<small>Pour les plus démunis</small></span></a>
+      <a href="/reinsertion-sociale/"><img src="/tuiles/act-reinsertion.png?v=3" alt="" width="56" height="56" loading="lazy"><span>Réinsertion<small>Vers l'emploi</small></span></a>
+      <a href="/soutien-moral-et-financier/"><img src="/tuiles/act-soutien.png?v=3" alt="" width="56" height="56" loading="lazy"><span>Soutien<small>Écoute · Aide concrète</small></span></a>
+      <a href="/torah/"><img src="/tuiles/torah.png?v=4" alt="" width="56" height="56" loading="lazy"><span>Torah<small>Vidéo et cours chaque jour</small></span></a>
       <a href="https://don.emounateha.fr/?aff=besoin"><img src="/tuiles/step-don.png" alt="" width="56" height="56" loading="lazy"><span>Faire un don<small>Là où le besoin est le plus grand</small></span></a>
       <a href="https://clubhai.emounateha.fr/"><img src="/logo-web.webp?v=1" alt="" width="56" height="56" loading="lazy" class="rond"><span>Club ’Haï<small>Participer chaque mois</small></span></a>
     </div>
