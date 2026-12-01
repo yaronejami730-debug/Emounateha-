@@ -53,7 +53,9 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
 .carres small{display:none}
 @media(max-width:700px){.missions{padding:0}.carres{grid-template-columns:repeat(4,minmax(0,84px));gap:6px;padding:0 14px}.carres a{width:auto}.carres a{scroll-snap-align:start}.hd{padding-right:40px}.tel{width:34px;height:34px}.tel svg{width:18px;height:18px;margin:-9px 0 0 -9px}.hd-act{gap:14px}.retour{padding:0 12px 0 8px}.retour .lg-t{display:none}.retour .ct-t{display:inline}.bts{flex-wrap:nowrap}.partager{width:46px;height:46px;padding:0;justify-content:center;flex:0 0 46px}.partager span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .vide{text-align:center;color:#5a7175;background:#fff;border:1px solid #e1e9e9;border-radius:16px;padding:26px 18px}
-.pied{background:#1f6a72 url(/header.jpg) center/cover;color:#eaf3f3;text-align:center;padding:42px 22px 26px;margin-top:20px}
+.pied{background:#1f6a72 url(/header.jpg) center/cover;color:#eaf3f3;text-align:center;padding:42px 22px 26px!important;margin-top:40px;border-top:2px solid #d0a848}
+html body footer.pied::before{display:none}
+html body{padding-bottom:0!important}html body footer.pied{padding-bottom:86px!important}   /* l'espace pour les pastilles flottantes (langue, WhatsApp) est dans le pied de page vert : pas de bande blanche en bas */   /* pas de dégradé blanc (« nuage ») en haut du pied de page : une limite nette, un filet doré */
 .pied .lg{display:inline-flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none;color:#f3e08f;font:700 20px/1.2 'EmouFr','EmouHe','Inter',serif;letter-spacing:.06em}
 .pied .lg img{width:64px;height:64px;border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .pied .dev{margin:6px 0 18px;font-size:13.5px;color:#d7e8e8}
