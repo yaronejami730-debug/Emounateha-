@@ -47,7 +47,7 @@ function partager(x) {
 }
 
 // Commissions prélevées (simples paiements par carte, succeeded) entre deux jours de Paris, bornes incluses
-async function payees(stripe2, client, du, au) {
+async function payees(stripe2, client, du, au, recalcul = null) {
   const debut = Math.floor(Date.parse(du + 'T00:00:00+01:00') / 1000) - JOUR, out = [];
   for await (const pi of stripe2.paymentIntents.list({ customer: client, created: { gte: debut - 60 * JOUR }, limit: 100, expand: ['data.latest_charge'] })) {
     const m = pi.metadata || {}; if (m.commission !== '1' || pi.status !== 'succeeded') continue;
@@ -55,6 +55,23 @@ async function payees(stripe2, client, du, au) {
     if (j < du || j > au || !(montant > 0)) continue;
     const virements = []; for (const [k, v] of Object.entries(m)) if (/^v\d+$/.test(k)) String(v).split(',').forEach(y => y && virements.push(y));
     out.push({ id: pi.id, paiement: true, numero: pi.id, payeLe: j, montant, virements, ...partager({ id: pi.id, number: pi.id, metadata: m, amount_paid: montant }), abby: m.abby || '', abbyEtat: m.abby_etat || '', abbyNumero: m.abby_numero || '', abbyAnnexe: m.abby_annexe || '' });
+  }
+  // Transition (1er déc 2026) : avant la mise en ligne du simple paiement, l'ancien code prélevait encore par FACTURE Stripe. Ces prélèvements
+  // de décembre sont repris ici (identifiant pi_… du paiement de la facture), parts recalculées à partir de leurs virements, au centime.
+  if (recalcul && au >= '2026-12-01') {
+    for await (const inv of stripe2.invoices.list({ customer: client, status: 'paid', created: { gte: debut - 60 * JOUR }, limit: 100 })) {
+      const mi = inv.metadata || {}; if (mi.commission !== '1') continue;
+      const j = pj((inv.status_transitions && inv.status_transitions.paid_at) || inv.created);
+      if (j < du || j > au || j < '2026-12-01' || !(inv.amount_paid > 0)) continue;
+      const piId = typeof inv.payment_intent === 'string' ? inv.payment_intent : inv.payment_intent && inv.payment_intent.id;
+      if (!piId) throw new Error('facture Stripe ' + (inv.number || inv.id) + ' : identifiant de paiement introuvable');
+      if (out.some(x => x.id === piId)) continue;
+      const pi = await stripe2.paymentIntents.retrieve(piId), m = pi.metadata || {};
+      const virements = []; for (const [k, v] of Object.entries(mi)) if (/^v\d+$/.test(k)) String(v).split(',').forEach(y => y && virements.push(y));
+      const r = await recalcul(virements);
+      if (r.dons + r.cagnottes !== inv.amount_paid) throw new Error('prélèvement ' + piId + ' (ancienne facture Stripe) : ' + inv.amount_paid + ' prélevés, ' + (r.dons + r.cagnottes) + ' recalculés — à vérifier à la main');
+      out.push({ id: piId, paiement: true, numero: piId, payeLe: j, montant: inv.amount_paid, virements, ...r, deduit: 0, abby: m.abby || '', abbyEtat: m.abby_etat || '', abbyNumero: m.abby_numero || '', abbyAnnexe: m.abby_annexe || '' });
+    }
   }
   return out.sort((a, b) => a.payeLe.localeCompare(b.payeLe) || String(a.numero).localeCompare(String(b.numero)));
 }
@@ -150,13 +167,13 @@ async function finaliser(a, id, c, envoyer, emailAsso) {
 
 // Facture d'une période. Jamais deux fois : l'état est noté SUR les paiements Stripe (métadonnées abby, abby_etat, abby_numero).
 // annexe (facultatif) : async ({ c, numero, liste, apercu }) → envoie le relevé des prélèvements (annexe-facture.js) ; apercu = au prestataire seulement
-async function facturer({ stripe2, clientStripe, periode, mode = process.env.ABBY_FACTURES || 'brouillon', cle = process.env.ABBY_API_KEY, emailAsso, f = fetch, maintenant = Date.now(), annexe = null }) {
+async function facturer({ stripe2, clientStripe, periode, mode = process.env.ABBY_FACTURES || 'brouillon', cle = process.env.ABBY_API_KEY, emailAsso, f = fetch, maintenant = Date.now(), annexe = null, recalcul = null }) {
   if (!cle) return { ok: true, fait: false, raison: 'ABBY_API_KEY absente : aucune facture Abby' };
   if (!['brouillon', 'envoi'].includes(mode)) return { ok: true, fait: false, raison: 'ABBY_FACTURES = « ' + mode + ' » : aucune facture Abby' };
   const auj = parisJour(maintenant);
   if (auj < periode.au || (auj === periode.au && heureParis(maintenant) < SOIR)) return { ok: true, fait: false, raison: 'période pas encore terminée' };
   const retard = auj.slice(0, 7) !== periode.au.slice(0, 7);   // émise après la fin du mois de la période : signalé (jamais antidatée)
-  const liste = await payees(stripe2, clientStripe, periode.du, periode.au);
+  const liste = await payees(stripe2, clientStripe, periode.du, periode.au, recalcul);
   if (!liste.length) return { ok: true, fait: false, raison: 'aucune commission encaissée du ' + periode.du + ' au ' + periode.au };
   const ids = [...new Set(liste.map(x => x.abby).filter(Boolean))];
   if (ids.length > 1) return { ok: false, fait: false, raison: 'prélèvements de la période rattachés à plusieurs factures Abby (' + ids.length + ') : à vérifier à la main' };

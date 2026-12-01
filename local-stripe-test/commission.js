@@ -470,8 +470,18 @@ function monter(app, { stripe, adminOk, mailer, load, save, pdfTampon, stripe2 =
           if (!(env && env.sent) && to === emailAsso) throw new Error('annexe non envoyée à l\'association' + (env && env.reason ? ' (' + env.reason + ')' : ''));
         }
       };
+      // prélèvements de décembre faits par l'ancien code (factures Stripe) : parts recalculées à partir de leurs virements, au centime
+      const recalcul = async ids => {
+        const r = { dons: 0, cagnottes: 0, baseDons: 0, cagBrut: 0, cagNet: 0, cag88: 0 };
+        for (const id of ids) {
+          const p = await stripe.payouts.retrieve(id), mv = []; for await (const m of stripe.balanceTransactions.list({ payout: id, limit: 100, expand: ['data.source'] })) mv.push(m);
+          const l = ligneVirement(p, mv, TAUX, recus); if (!l.controle) throw new Error('virement ' + id + ' : contrôle au centime en échec');
+          r.dons += l.commission - l.comBesoin; r.cagnottes += l.comBesoin; r.baseDons += l.net - l.netBesoin; r.cagBrut += l.brutBesoin; r.cagNet += l.netBesoin; r.cag88 += l.personneBesoin;
+        }
+        return r;
+      };
       out.push({ periode: ABBY.NOVEMBRE, regularisation: true, ...(await ABBY.regulariser({ stripe, stripe2, clientStripe: CLIENT, recus, emailAsso, annexe }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
-      for (const periode of ABBY.periodes(Date.now())) out.push({ periode, ...(await ABBY.facturer({ stripe2, clientStripe: CLIENT, periode, emailAsso, annexe }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
+      for (const periode of ABBY.periodes(Date.now())) out.push({ periode, ...(await ABBY.facturer({ stripe2, clientStripe: CLIENT, periode, emailAsso, annexe, recalcul }).catch(e => ({ ok: false, fait: false, raison: e.message }))) });
       const ko = out.filter(x => x.ok === false), to = String(process.env.COMMISSION_EMAIL || '').trim();
       if (ko.length && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
         // pas d'écriture dans le fichier des dons ici (route hors verrou) : au plus une alerte au passage de 10 h et une à celui de 21 h

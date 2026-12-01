@@ -11,7 +11,7 @@ const gen = a => ({ [Symbol.asyncIterator]: async function* () { for (const x of
 // faux compte Stripe du prestataire
 function fauxStripe({ paiements = [], factures = [] } = {}) {
   const S = { maj: [], remboursements: [], paiements, factures };
-  S.paymentIntents = { list: () => gen(paiements), update: async (id, o) => { S.maj.push([id, o]); const p = paiements.find(x => x.id === id); p.metadata = { ...p.metadata, ...o.metadata }; return p; } };
+  S.paymentIntents = { list: () => gen(paiements), retrieve: async id => paiements.find(x => x.id === id), update: async (id, o) => { S.maj.push([id, o]); const p = paiements.find(x => x.id === id); p.metadata = { ...p.metadata, ...o.metadata }; return p; } };
   S.invoices = { list: () => gen(factures), update: async (id, o) => { S.maj.push([id, o]); const f = factures.find(x => x.id === id); f.metadata = { ...f.metadata, ...o.metadata }; return f; } };
   S.refunds = { create: async (p, o) => { const r = { id: 're_' + (S.remboursements.length + 1), status: 'succeeded', created: ts('2026-12-02'), ...p, cle: o.idempotencyKey }; S.remboursements.push(r); return r; }, retrieve: async id => S.remboursements.find(r => r.id === id) };
   return S;
@@ -147,11 +147,25 @@ const CLE = 'cle-essai', P = { du: '2026-12-07', au: '2026-12-13' }, APRES = H('
     const faux = AN.construire({ numero: 'X', c: cA, prelevements: [{ id: 'pi_A', payeLe: '2026-12-08', montant: 1688, virements: [{ ...l1, commission: 1700 }] }] });
     ok(!faux.controle && /ÉCHEC/.test(faux.html), 'commissions ≠ prélevé : contrôle en échec (la route n\'envoie rien)'); }
 
+  T('Transition : prélèvements de décembre faits par l\'ancien code (factures Stripe)');
+  { const PD = { du: '2026-12-01', au: '2026-12-06' }, ancienPI = { id: 'pi_old', object: 'payment_intent', status: 'succeeded', amount: 1688, amount_received: 1688, created: ts('2026-12-01'), metadata: {} };
+    const inv = { id: 'in_old', number: 'DE669C05-0009', status: 'paid', amount_paid: 1688, payment_intent: 'pi_old', created: ts('2026-12-01'), status_transitions: { paid_at: ts('2026-12-01') }, metadata: { commission: '1', v0: 'po_9' } };
+    const invNov = { ...inv, id: 'in_nov', payment_intent: 'pi_nov', created: ts('2026-11-28'), status_transitions: { paid_at: ts('2026-11-28') } };
+    const recalcul = async ids => (ids.join() === 'po_9' ? { dons: 1338, cagnottes: 350, baseDons: 19114, cagBrut: 7000, cagNet: 6870, cag88: 6160 } : null);
+    const SD = fauxStripe({ paiements: [ancienPI, paiement('pi_new', '2026-12-04', { dons: 700, baseDons: 10000 })], factures: [inv, invNov] }), AD = fauxAbby();
+    let x = await A.facturer({ stripe2: SD, clientStripe: 'cus', periode: PD, mode: 'brouillon', cle: CLE, f: AD.f, maintenant: H('2026-12-07', '10:00'), recalcul });
+    const fd = AD.factures[x.id];
+    ok(x.ok && x.fait && x.contenu.total === 2388 && x.contenu.justificatifs.join() === 'pi_old,pi_new' && fd.lines[0].unitPrice === 2038 && fd.lines[1].unitPrice === 350, 'ancienne facture Stripe du 1er déc reprise (pi_old) avec le nouveau paiement : 23,88 € au centime ; novembre laissé à la régularisation', x.contenu && x.contenu.justificatifs);
+    ok(ancienPI.metadata.abby === x.id && !/DE669C05/.test(JSON.stringify(fd)), 'état noté sur le paiement pi_old ; jamais le numéro de la facture Stripe sur la facture Abby');
+    const SE = fauxStripe({ paiements: [{ ...ancienPI, metadata: {} }], factures: [{ ...inv, amount_paid: 1600 }] });
+    x = await A.facturer({ stripe2: SE, clientStripe: 'cus', periode: PD, mode: 'brouillon', cle: CLE, f: fauxAbby().f, maintenant: H('2026-12-07', '10:00'), recalcul }).catch(e => ({ ok: false, raison: e.message }));
+    ok(x.ok === false && /à vérifier à la main/.test(x.raison), 'prélevé ≠ recalculé : bloqué (alerte), rien créé', x.raison); }
+
   T('Branchement');
   const com = fs.readFileSync(path.join(ROOT, 'commission.js'), 'utf8'), st = fs.readFileSync(path.join(ROOT, 'store.js'), 'utf8'), site = fs.readFileSync(path.join(ROOT, '..', 'server.js'), 'utf8');
   ok(/base_dons:/.test(com) && /cag_brut: S\('brutBesoin'\)/.test(com) && /cag_88: S\('personneBesoin'\)/.test(com) && /paymentIntents\.create\(/.test(com) && !/invoices\.create\(|invoiceItems\.create\(/.test(com), 'chaque prélèvement est un simple paiement qui enregistre parts ET bases (aucune facture Stripe)');
   ok(/const deduit = 0;/.test(com) && !/await tropPercu\(/.test(com), 'plus aucune déduction sur un prélèvement');
-  ok(/annexe-facture'\)\.construire/.test(com) && /ABBY\.facturer\(\{ stripe2, clientStripe: CLIENT, periode, emailAsso, annexe \}\)/.test(com) && /\[emailAsso, moi\]/.test(com), 'route : annexe envoyée à l\'association avec copie au prestataire');
+  ok(/annexe-facture'\)\.construire/.test(com) && /ABBY\.facturer\(\{ stripe2, clientStripe: CLIENT, periode, emailAsso, annexe, recalcul \}\)/.test(com) && /\[emailAsso, moi\]/.test(com), 'route : annexe envoyée à l\'association avec copie au prestataire');
   ok(/ABBY\.regulariser\(/.test(com) && /ABBY\.periodes\(Date\.now\(\)\)/.test(com) && /Facture Abby bloquée/.test(com), 'route : régularisation de novembre, périodes coupées au mois, alerte si bloquée');
   ok(/admin\\\/abby\\\/facturer/.test(st) && !/save\(d\)/.test(com.slice(com.indexOf("'/api/admin/abby/facturer'"), com.indexOf("'/api/admin/commission/envoyer'"))), 'la facturation Abby ne bloque ni n\'écrit la base des dons');
   ok(/await factureAbby\(\);/.test(site) && /parisHour\(\) \+ ' r3'/.test(site), 'serveur du site : un passage par heure à partir de 10 h');
