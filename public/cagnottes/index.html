@@ -19,7 +19,12 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
 .part:focus-visible{outline:3px solid #1f6a72;outline-offset:3px}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1080px;margin:0 auto;padding-right:44px}
 .joindre{position:relative}
-.tel{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:99px;border:1.5px solid #e8d078;background:linear-gradient(180deg,#f3e08f 0%,#e8d078 40%,#d0a848 100%);color:#1b2b2d;font:700 13px/1.2 'EmouFr','EmouHe','Inter',serif;letter-spacing:.03em;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.hd-act{display:flex;align-items:center;gap:8px}
+.retour{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 10px;border-radius:99px;border:1px solid rgba(255,255,255,.55);background:rgba(10,40,45,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff!important;text-decoration:none;font:600 12px/1 'EmouFr','EmouHe','Inter',serif;letter-spacing:.05em;transition:background .15s,border-color .15s}
+.retour{white-space:nowrap}.retour .ct-t{display:none}
+.retour:hover{background:rgba(255,255,255,.14);border-color:#fff}
+.retour:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tel{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 15px;border-radius:99px;border:1px solid rgba(243,224,143,.9);background:linear-gradient(180deg,#f3e08f 0%,#e2c46e 55%,#cfa64a 100%);color:#1b2b2d;font:700 12px/1 'EmouFr','EmouHe','Inter',serif;letter-spacing:.05em;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.16)}
 .tel:focus-visible,.partager:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .menu{position:absolute;right:0;top:calc(100% + 8px);z-index:50;min-width:170px;background:#fff;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.22);padding:6px;display:flex;flex-direction:column}
 .menu[hidden]{display:none}
@@ -41,7 +46,7 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
 .carres img{width:32px;height:32px;object-fit:contain}.carres img.rond{border-radius:50%;background:#fff}
 .carres span{font:700 10.5px/1.2 'EmouFr','EmouHe','Inter',serif;color:#1f6a72;text-align:center}
 .carres small{display:none}
-@media(max-width:700px){.missions{padding:0}.carres{grid-template-columns:repeat(4,minmax(0,84px));gap:6px;padding:0 14px}.carres a{width:auto}.carres a{scroll-snap-align:start}.hd{padding-right:40px}.tel span{display:none}.tel{padding:8px 12px}.bts{flex-wrap:nowrap}.partager{width:46px;height:46px;padding:0;justify-content:center;flex:0 0 46px}.partager span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media(max-width:700px){.missions{padding:0}.carres{grid-template-columns:repeat(4,minmax(0,84px));gap:6px;padding:0 14px}.carres a{width:auto}.carres a{scroll-snap-align:start}.hd{padding-right:40px}.tel span{display:none}.tel{width:40px;height:40px;padding:0;justify-content:center}.retour{padding:0 12px 0 8px}.retour .lg-t{display:none}.retour .ct-t{display:inline}.bts{flex-wrap:nowrap}.partager{width:46px;height:46px;padding:0;justify-content:center;flex:0 0 46px}.partager span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .vide{text-align:center;color:#5a7175;background:#fff;border:1px solid #e1e9e9;border-radius:16px;padding:26px 18px}
 .pied{background:#1f6a72 url(/header.jpg) center/cover;color:#eaf3f3;text-align:center;padding:42px 22px 26px;margin-top:20px}
 .pied .lg{display:inline-flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none;color:#f3e08f;font:700 20px/1.2 'EmouFr','EmouHe','Inter',serif;letter-spacing:.06em}
@@ -65,6 +70,7 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
   .points i.on{background:#d0a848;transform:scale(1.25)}
 }
 @media(min-width:701px){.points{display:none}}
+@media(max-width:360px){header{padding-left:14px;padding-right:14px}header .hd>a{gap:8px}header .hd>a img{width:34px;height:34px}header .hd>a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.hd{padding-right:40px;gap:6px}.hd-act{gap:6px}}
 </style><link rel="stylesheet" href="/fade.css?v=3">
 <link rel="stylesheet" href="/typo.css?v=76">
 <script src="/typo.js?v=5" defer></script>
@@ -91,8 +97,9 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
 <link rel="stylesheet" href="/ecriture.css?v=21">
 </head>
 <body><header><div class="hd"><a href="/"><img src="/logo-web.webp?v=1" alt=""><span>Émounatéha</span></a>
-  <div class="joindre"><button type="button" class="tel" id="tel" aria-haspopup="true" aria-expanded="false" aria-label="Nous joindre : WhatsApp, appel ou message"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg><span>Nous joindre</span></button>
-    <div class="menu" id="telmenu" hidden><a href="https://wa.me/33669670770" target="_blank" rel="noopener">WhatsApp</a><a href="tel:+33669670770">Appeler</a><a href="sms:+33669670770">Message</a></div></div></div></header>
+  <div class="hd-act"><a class="retour" href="/"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg><span class="lg-t">Retour au site</span><span class="ct-t">Le site</span></a>
+  <div class="joindre"><button type="button" class="tel" id="tel" aria-haspopup="true" aria-expanded="false" aria-label="Nous joindre : WhatsApp, appel ou message"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg><span>Nous joindre</span></button>
+    <div class="menu" id="telmenu" hidden><a href="https://wa.me/33669670770" target="_blank" rel="noopener">WhatsApp</a><a href="tel:+33669670770">Appeler</a><a href="sms:+33669670770">Message</a></div></div></div></div></header>
 <main>
   <h1>Toutes les cagnottes</h1>
   <p class="intro">Chaque cagnotte aide une personne ou une famille. Choisissez celle que vous voulez soutenir : la page de la cagnotte vous explique tout.</p>
