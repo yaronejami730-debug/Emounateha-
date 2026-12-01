@@ -63,7 +63,7 @@ const PIED = 'Document établi automatiquement à partir des mouvements enregist
 // Mail : DOCUMENT HTML COMPLET (doctype, encodage UTF-8, largeur d'écran), comme les mails des donateurs. Avant le 30/11/2026, un simple fragment
 // <div> : selon la messagerie, accents cassés (« Ã© ») ou mise en page abîmée.
 function enMail(corps, pied) {
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>Émounatéha</title></head>` +
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><style>:root{color-scheme:light only}</style><title>Émounatéha</title></head>` +
     `<body style="margin:0;padding:0;background:#f4f7f7"><div style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;max-width:640px;margin:0 auto;padding:22px 20px;background:#fff">${corps}${pied ? `<p style="margin:20px 0 0;padding-top:12px;border-top:1px solid ${TRAIT};font-size:12px;color:${GRIS};line-height:1.5">${esc(pied)}</p>` : ''}</div></body></html>`;
 }
 function enPdf(corps) {
