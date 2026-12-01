@@ -11,7 +11,7 @@ const th = 'padding:6px 5px;border-bottom:2px solid ' + G.TEAL + ';font-size:10p
 const td = 'padding:5px;border-bottom:1px solid ' + G.TRAIT + ';font-size:11px;text-align:right;white-space:nowrap';
 
 // prelevements : [{ id, payeLe, montant, virements: [ligneVirement…] }] ; c : contenu de la facture (abby.js) ; numero : n° Abby
-function construire({ numero, c, prelevements, regul = false }) {
+function construire({ numero, c, prelevements, regul = false, prestataire = false }) {   // prestataire : copie du prestataire, avec l'explication du partage des cagnottes
   const P = prelevements, tot = (L, f) => L.reduce((t, x) => t + f(x), 0);
   const comV = l => l.commission, comP = p => tot(p.virements, comV);
   const preleve = tot(P, p => p.montant), rb = (c.rembourse && c.rembourse.montant) || 0, calcule = tot(P, comP);
@@ -39,7 +39,7 @@ function construire({ numero, c, prelevements, regul = false }) {
     'Dons généraux : 7 % de la base nette (dons encaissés, moins les frais Stripe, remboursements et litiges), arrondi au centime par virement.',
     'Cagnottes « Besoins » : 88 % du don reversés au bénéficiaire ; le solde après frais Stripe est partagé par moitié entre le prestataire et l\'association (annexe « Frais de collecte des cagnottes » du contrat).']);
   // EN PLUS des tableaux (Yarone, 1er déc 2026) : comment fonctionne une cagnotte, pas à pas, avec les montants de chaque virement
-  const VB = V.filter(({ l }) => l.netBesoin);
+  const VB = prestataire ? V.filter(({ l }) => l.netBesoin) : [];   // l'association reçoit l'annexe détaillée seule ; l'explication du partage est pour le prestataire
   const lg = (k, v, fort) => `<tr><td style="padding:4px 0;font-size:12.5px;color:${G.GRIS};line-height:1.45">${k}</td><td style="padding:4px 0 4px 10px;font-size:12.5px;text-align:right;white-space:nowrap;color:${G.ENCRE}${fort ? ';font-weight:bold' : ''}">${v}</td></tr>`;
   const cag = !VB.length ? '' : `<div style="border:1px solid ${G.TRAIT};border-radius:8px;padding:12px 14px;margin:12px 0 4px;background:#fbf8ef">
     <div style="font-size:14px;font-weight:bold;color:${G.ENCRE};margin:0 0 4px">Comment fonctionne une cagnotte « Besoins »</div>

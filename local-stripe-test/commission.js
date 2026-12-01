@@ -462,11 +462,12 @@ function monter(app, { stripe, adminOk, mailer, load, save, pdfTampon, stripe2 =
           for (const id of x.virements || []) { const p = await stripe.payouts.retrieve(id), mv = []; for await (const m of stripe.balanceTransactions.list({ payout: id, limit: 100, expand: ['data.source'] })) mv.push(m); V.push(ligneVirement(p, mv, TAUX, recus)); }
           P.push({ id: x.id, payeLe: x.payeLe, montant: x.montant, virements: V });
         }
-        const m = require('./annexe-facture').construire({ numero, c, prelevements: P, regul });
+        const AN = require('./annexe-facture'), m = AN.construire({ numero, c, prelevements: P, regul }), mMoi = AN.construire({ numero, c, prelevements: P, regul, prestataire: true });   // copie du prestataire : + explication du partage des cagnottes
         if (!m.controle) throw new Error('annexe : contrôle au centime en échec (commissions ' + m.calcule + ', prélevé ' + m.preleve + ', facture ' + c.total + ')');
-        const pj = await piecesJointes(m, pdfTampon), dest = apercu ? [moi] : [emailAsso, moi];
+        const pj = await piecesJointes(m, pdfTampon), pjMoi = await piecesJointes(mMoi, pdfTampon), dest = apercu ? [moi] : [emailAsso, moi];
         for (const to of dest.filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x))) {
-          const env = await mailer.send({ to, toName: to === emailAsso ? 'Association Émounatéha' : 'Prestataire technique', subject: (apercu ? '[APERÇU — non envoyé à l\'association] ' : '') + m.subject, html: m.html, text: m.text, attachments: pj });
+          const asso = to === emailAsso, mm = asso ? m : mMoi;
+          const env = await mailer.send({ to, toName: asso ? 'Association Émounatéha' : 'Prestataire technique', subject: (apercu ? '[APERÇU — non envoyé à l\'association] ' : '') + mm.subject, html: mm.html, text: mm.text, attachments: asso ? pj : pjMoi });
           if (!(env && env.sent) && to === emailAsso) throw new Error('annexe non envoyée à l\'association' + (env && env.reason ? ' (' + env.reason + ')' : ''));
         }
       };
