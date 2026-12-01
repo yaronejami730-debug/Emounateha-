@@ -52,14 +52,17 @@ module.exports = function create({ load, save, RECUS, clean, sirenValide, mailer
   }
   const prochesDe = u => ((u && u.profiles && u.profiles.proches) || []);
   function procheDe(email, id) { const u = (load().users || {})[email]; return prochesDe(u).find(p => p.id === id && !p.supprime) || null; }
+  // RÈGLE (Yarone, 1er déc 2026, conforme à la loi) : un reçu fiscal est au nom de la personne qui donne, de son CONJOINT (mariage, PACS)
+  // ou de sa société. Jamais d'un ami, d'un enfant, d'un parent, d'un frère ou d'une sœur. Le seul « proche » possible est donc le conjoint,
+  // un seul par compte, et le reçu reste dans le compte de celui qui a fait le don (plus aucun lien entre comptes).
   function cleanProche(b) {
     const p = cleanProfile('particulier', b), email = normEmail(b.email);
-    if (!emailOk(email)) throw new Error("Email de la personne requis (c'est lui qui permet de relier le reçu à son espace)");
-    return { ...p, email };
+    return { ...p, email: emailOk(email) ? email : '' };
   }
   // Lien permanent : un proche identique en tout point au titulaire d'un autre compte (dont l'email est prouvé par le code de connexion)
   // est relié à ce compte. Les reçus faits avec ces mêmes informations deviennent visibles dans l'espace de cette personne.
   function relier(d) {
+    return false;   // 1er déc 2026 : plus aucun lien entre comptes (un reçu reste dans le compte de celui qui a donné)
     let ch = false;
     for (const u of Object.values(d.users || {})) for (const p of prochesDe(u)) {
       if (!p.lien && !p.supprime && p.email !== u.email) {
@@ -72,11 +75,12 @@ module.exports = function create({ load, save, RECUS, clean, sirenValide, mailer
   }
   // la personne reliée modifie ses informations : le profil suit chez ceux qui donnent en son nom (les reçus déjà émis ne changent pas)
   function propager(d, email) {
+    return;   // 1er déc 2026 : plus de lien entre comptes
     const t = (d.users || {})[email] && d.users[email].profiles && d.users[email].profiles.particulier; if (!t) return;
     for (const u of Object.values(d.users || {})) for (const p of prochesDe(u)) if (p.lien === email && p.partage) for (const k of CHAMPS) p[k] = t[k] || '';
   }
   // liens vus par la personne : qui fait des dons en son nom ; elle peut accepter la mise à jour automatique, ou couper le lien pour de bon
-  function liensOf(email) { const d = load(), out = []; for (const u of Object.values(d.users || {})) for (const p of prochesDe(u)) if (p.lien === email && !p.supprime) out.push({ id: p.id, par: titulaire(u), partage: !!p.partage }); return out; }
+  function liensOf(email) { return []; const d = load(), out = []; for (const u of Object.values(d.users || {})) for (const p of prochesDe(u)) if (p.lien === email && !p.supprime) out.push({ id: p.id, par: titulaire(u), partage: !!p.partage }); return out; }
   function couper(d, vEmail, uEmail) {
     const v = ensureUser(d, vEmail), numeros = []; v.refus = v.refus || []; if (!v.refus.includes(uEmail)) v.refus.push(uEmail);
     for (const p of prochesDe((d.users || {})[uEmail])) if (p.lien === vEmail) { p.lien = null; p.partage = false; p.refuseAt = Date.now(); }
@@ -110,7 +114,7 @@ module.exports = function create({ load, save, RECUS, clean, sirenValide, mailer
     u.profiles[k] = p; u.last = k;
   }
   const profilsVus = pr => { pr = pr || {}; const o = pr.pro && !pr.pros ? { ...pr, pros: [pr.pro] } : { ...pr };
-    o.proches = (pr.proches || []).filter(p => !p.supprime).map(p => ({ id: p.id, prenom: p.prenom, nom: p.nom, adresse: p.adresse, cp: p.cp, ville: p.ville, tel: p.tel || '', email: p.email, lie: !!(p.lien && p.partage) })); return o; };
+    o.proches = (pr.proches || []).filter(p => !p.supprime).map(p => ({ id: p.id, prenom: p.prenom, nom: p.nom, adresse: p.adresse, cp: p.cp, ville: p.ville, tel: p.tel || '', email: p.email, conjoint: !!p.conjoint, lie: false })); return o; };
   function saveProfileFromForm(email, type, form) {   // appelée après un don, si le donateur l'a demandé
     try {
       const k = kindOf(type); form = { ...(form || {}) }; try { cleanTel(form.tel); } catch (e) { form.tel = ''; }   // un téléphone mal écrit n'empêche pas d'enregistrer le profil
@@ -128,7 +132,8 @@ module.exports = function create({ load, save, RECUS, clean, sirenValide, mailer
   }
   const poignee = id => crypto.createHmac('sha256', secret()).update('offert|' + id).digest('hex').slice(0, 24);
   const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  function offertsOf(email) {   // reçus faits au nom de cette personne par un autre compte (lien permanent)
+  function offertsOf(email) {   // 1er déc 2026 : plus de lien entre comptes, un reçu n'apparaît que dans le compte de celui qui a donné
+    return [];
     const d = load();
     return Object.entries(d.receipts || {}).filter(([, r]) => r.vuPar === email && r.file).map(([id, r]) => ({ id: poignee(id), numero: r.numero, date: r.dateDon, year: new Date(r.dateDon).getFullYear(), montant: r.montant, affectation: r.affectation || '', nom: r.nom, par: titulaire((d.users || {})[r.donorEmail]), pdf: signUrl(r.file, 900) }))
       .sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -228,10 +233,12 @@ module.exports = function create({ load, save, RECUS, clean, sirenValide, mailer
         if (cur && cur.lien && cur.partage) throw new Error('Ce profil est relié à l\'espace de la personne : ses informations se mettent à jour toutes seules.');
         if (l.some(x => !x.supprime && x !== cur && idt(x, x.email) === idt(p, p.email))) throw new Error('Ce profil existe déjà dans votre compte.');
         const nomChange = !cur || normTxt(cur.prenom) !== normTxt(p.prenom) || normTxt(cur.nom) !== normTxt(p.nom);
-        if (nomChange && req.body.accord !== true) throw new Error("Cochez la case : la personne doit être d'accord pour qu'un reçu fiscal soit établi à son nom.");
+        if (req.body.accord !== true) throw new Error('Cochez la case : cette personne doit être votre conjoint (mariage ou PACS) et d\'accord pour que le reçu soit à son nom.');
+        const autre = l.find(x => !x.supprime && x !== cur && x.conjoint);
+        if (autre) throw new Error('Un seul conjoint par compte : « ' + autre.prenom + ' ' + autre.nom + ' » est déjà enregistré. Le reçu fiscal ne peut pas être fait au nom d\'un ami, d\'un enfant ou d\'un parent.');
         let out;
-        if (cur) { if (!memePersonne(cur, p)) { cur.lien = null; cur.partage = false; } Object.assign(cur, p); if (nomChange) cur.accordAt = Date.now(); cur.modifAt = Date.now(); out = cur; }   // le lien est réévalué juste après (relier)
-        else { if (l.filter(x => !x.supprime).length >= 30) throw new Error('30 profils au maximum.'); out = { id: 'P' + crypto.randomBytes(6).toString('hex'), ...p, accordAt: Date.now(), createdAt: Date.now() }; l.push(out); }
+        if (cur) { cur.lien = null; cur.partage = false; Object.assign(cur, p, { conjoint: true }); if (nomChange || !cur.conjointAt) cur.conjointAt = Date.now(); if (nomChange) cur.accordAt = Date.now(); cur.modifAt = Date.now(); out = cur; }   // le lien est réévalué juste après (relier)
+        else { out = { id: 'P' + crypto.randomBytes(6).toString('hex'), ...p, conjoint: true, conjointAt: Date.now(), accordAt: Date.now(), createdAt: Date.now() }; l.push(out); }
         relier(d); save(d);
         res.json({ ok: true, id: out.id, profiles: profilsVus(u.profiles) });
       } catch (e) { res.status(400).json({ error: e.message }); }

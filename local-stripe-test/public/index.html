@@ -1256,7 +1256,7 @@ body:has(#fhPart) .dn-partz,body.camp .dn-partz,.embed .dn-partz{display:none}  
 
     <div class="dn-panel" id="p2">
       <h2 class="dn-h">Vos coordonnées</h2>
-      <p class="dn-p">Elles figurent sur votre reçu fiscal et sont conservées 6 ans, comme la loi le demande. <a href="https://www.emounateha.fr/confidentialite/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Confidentialité</a></p>
+      <p class="dn-p">Elles figurent sur votre reçu fiscal et sont conservées 6 ans, comme la loi le demande. Le reçu est à votre nom, à celui de votre conjoint ou de votre société. <a href="https://www.emounateha.fr/confidentialite/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Confidentialité</a></p>
       <div class="dn-profs" id="profSwitch"><div class="dn-lab" style="margin-top:0">Je donne avec mon profil</div><div class="dn-pcards" id="profCards"></div></div>
       <div class="dn-type">
         <label><input type="radio" name="type" value="particulier" checked><span>Particulier<small>je donne en mon nom</small></span></label>
@@ -1287,7 +1287,7 @@ body:has(#fhPart) .dn-partz,body.camp .dn-partz,.embed .dn-partz{display:none}  
           <label class="dn-ck"><input type="radio" name="enFr" value="non"><span>Non<small>vous recevrez une attestation de paiement, pas de reçu fiscal</small></span></label></div>
         <div id="gTel"><label for="tel">Téléphone <span style="font-weight:400;color:#51666a">(facultatif)</span></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel"></div>
         <div id="gPEmail" hidden><label for="pEmail">Email de cette personne</label><input id="pEmail" type="email" inputmode="email" autocomplete="off"></div>
-        <div class="dn-full dn-proche" id="gProche" hidden><p id="prNote"></p><label class="dn-ck" id="prAccordRow"><input id="pAccord" type="checkbox"><span>Je confirme que cette personne est d'accord pour qu'un reçu fiscal soit établi à son nom.</span></label></div>
+        <div class="dn-full dn-proche" id="gProche" hidden><p id="prNote"></p><label class="dn-ck" id="prAccordRow"><input id="pAccord" type="checkbox"><span>Je certifie que cette personne est mon conjoint (mariage ou PACS) et qu'elle est d'accord pour que le reçu fiscal soit à son nom.</span></label></div>
         <div class="dn-full"><label for="email">Email (pour recevoir votre reçu)</label><input id="email" type="email" autocomplete="email" inputmode="email"></div>
         <div class="dn-full dn-guestsave" id="guestSave"><span>Pour retrouver ces informations la prochaine fois, <button type="button" class="dn-link" id="guestLogin">connectez-vous</button> (un code par email, sans mot de passe).</span></div>
         <div class="dn-full dn-savep"><label class="dn-ck"><input id="saveProf" type="checkbox"><span>Enregistrer ces informations dans mon espace donateur<small>Pour ne plus avoir à les retaper</small></span></label></div>
@@ -1823,19 +1823,18 @@ const prData = () => { const o = {}; for (const k in PRF) o[k] = $(PRF[k]).value
 const prDirty = p => !p || Object.keys(PRF).some(k => String(p[k] || '') !== $(PRF[k]).value.trim());
 function upProche() {
   const on = !!(me && curPr), p = prCur(), lie = !!(p && p.lie);
-  $('gPEmail').hidden = !on; $('gProche').hidden = !on;
+  $('gPEmail').hidden = true; $('gProche').hidden = !on;   // l'email de la personne ne sert plus (plus de lien entre comptes)
   Object.values(PRF).forEach(id => { $(id).readOnly = on && lie; $(id).classList.toggle('ro', on && lie); });
   const sp = document.querySelector('.dn-savep'); if (sp) sp.style.display = on ? 'none' : '';
   if (!on) return;
   $('gProche').classList.toggle('lie', lie);
-  $('prNote').innerHTML = lie ? '<b>✓ Profil relié à l\'espace donateur de cette personne.</b> Elle voit les reçus faits à son nom, et ses informations se mettent à jour toutes seules. Le reçu fiscal vous est envoyé à <b>' + esc(me.email) + '</b>.'
-    : 'Le reçu fiscal sera établi <b>au nom de cette personne</b> et envoyé à votre adresse <b>' + esc(me.email) + '</b>.<br>Si un jour elle crée son propre espace donateur avec <b>exactement les mêmes informations</b> (prénom, nom, adresse, email, téléphone), elle verra ce reçu dans son espace. Si une seule lettre est différente dans un champ, elle ne le verra pas : c\'est une sécurité.';
-  $('prAccordRow').hidden = lie || !prDirty(p);
+  $('prNote').innerHTML = 'Le reçu fiscal sera établi <b>au nom de votre conjoint</b> (époux, épouse, partenaire de PACS), envoyé à <b>' + esc(me.email) + '</b> et rangé <b>dans votre espace</b>.<br>La loi ne permet pas de faire un reçu au nom d\'un ami, d\'un enfant, d\'un parent, d\'un frère ou d\'une sœur : dans ce cas, c\'est à cette personne de faire le don elle-même.';
+  $('prAccordRow').hidden = !!(p && p.conjoint && !prDirty(p));
 }
 async function saveProche() {   // avant le paiement : le profil est enregistré (ou corrigé) dans le compte
   upProche();
-  const p = prCur(); if (p && (p.lie || !prDirty(p))) return;
-  if (!$('pAccord').checked) throw new Error('Cochez la case : la personne doit être d\'accord pour qu\'un reçu fiscal soit établi à son nom.');
+  const p = prCur(); if (p && p.conjoint && !prDirty(p)) return;
+  if (!$('pAccord').checked) throw new Error('Cochez la case : cette personne doit être votre conjoint (mariage ou PACS).');
   const r = await api('PUT', '/api/me/proche', { id: p ? p.id : undefined, data: prData(), accord: true });
   me.profiles = r.profiles; curPr = r.id; $('pAccord').checked = false;
   const q = prCur(); if (q) for (const k in PRF) $(PRF[k]).value = q[k] || '';   // les champs reprennent exactement ce qui est enregistré
@@ -1906,10 +1905,10 @@ function renderProfiles() {
   const IC = { users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-5.8 6.5-5.8s6.5 2.2 6.5 5.8"/><circle cx="17.5" cy="9" r="2.6"/><path d="M17 14.3c2.7.2 4.5 2 4.5 4.7"/></svg>', user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>', soc: '<svg viewBox="0 0 24 24"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 10h4a1 1 0 0 1 1 1v10M3 21h18M8 8h3M8 12h3M8 16h3"/></svg>', plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>' };
   const card = (k, i, on, ic, titre, ligne, add) => '<button type="button" class="dn-pcard' + (on ? ' on' : '') + (add ? ' add' : '') + '" data-k="' + k + '" data-i="' + i + '"><span class="ic">' + ic + '</span><span style="min-width:0"><b>' + esc(titre) + '</b><small>' + esc(ligne) + '</small></span></button>';
   $('profCards').innerHTML = card('particulier', 0, cur === 'particulier' && !curPr, IC.user, 'Particulier', pa ? pa.prenom + ' ' + pa.nom : 'Ajouter ce profil', !pa) +
-    prochesOf().map((p, i) => card('proche', i, curPr === p.id, IC.users, p.prenom + ' ' + p.nom, p.lie ? 'Autre personne · reliée à son espace' : 'Autre personne', false)).join('') +
+    prochesOf().map((p, i) => card('proche', i, curPr === p.id, IC.users, p.prenom + ' ' + p.nom, 'Mon conjoint', false)).join('') +
     pros.map((p, i) => card('pro', i, cur === 'pro' && curPro === i, IC.soc, p.raisonSociale, p.siren ? 'SIREN ' + p.siren.replace(/(\d{3})(?=\d)/g, '$1 ') : (p.ville || ''), false)).join('') +
     card('pro-new', 0, cur === 'pro' && (curPro === -1 || !pros.length), IC.plus, pros.length ? 'Ajouter une autre société' : 'Professionnel', pros.length ? 'Entreprise, association…' : 'Ajouter ma société', true) +
-    (VIDEO ? '' : card('proche-new', 0, curPr === 'new', IC.plus, 'Donner au nom d\'une autre personne', 'Proche, famille…', true));
+    (VIDEO || prochesOf().some(p => p.conjoint) ? '' : card('proche-new', 0, curPr === 'new', IC.plus, 'Au nom de mon conjoint', 'Époux, épouse, partenaire de PACS', true));
   document.querySelectorAll('#profCards .dn-pcard').forEach(b => b.onclick = () => fillProfile(b.dataset.k, +b.dataset.i));
 }
 function renderAcct() {
@@ -2034,7 +2033,6 @@ function check2(sonde) {   // sonde = simple essai silencieux (ne montre rien)
     if (isEnt() && !/^\d{5}$/.test(cpv.replace(/\s/g, ''))) throw new Error('Code postal français : 5 chiffres.'); }
   if ($('ville').value.trim().length < 2) throw new Error('Indiquez la ville.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('email').value.trim())) throw new Error('Email invalide.');
-  if (me && curPr && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('pEmail').value.trim())) throw new Error('Indiquez l\'email de cette personne.');
   if (!isEnt() && $('tel').value.trim()) { const n = $('tel').value.replace(/\D/g, '').length; if (n < 8 || n > 15) throw new Error('Numéro de téléphone invalide (ou laissez le champ vide).'); }
 }
 

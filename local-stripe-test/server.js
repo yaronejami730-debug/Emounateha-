@@ -368,7 +368,7 @@ app.post('/webhook', express.raw({ type: 'application/json', limit: '1mb' }), as
           mode: moyenDe(sub.default_payment_method && typeof sub.default_payment_method === 'object' ? sub.default_payment_method : null) + ' — don mensuel, échéance n°' + n, dateDon: new Date((inv.status_transitions.paid_at || inv.created) * 1000).toISOString(), affectation: m.affectation, langue: m.langue || 'fr', enFrance: m.en_france || '', domicile: { cp: ad.postal_code || '', ville: ad.city || '' } }, { envoyerEmail: m.envoi === '1' });
         out.affectation = m.affectation; out.mensuel = true; if (m.fin) out.fin = m.fin; if (m.nb) { out.nb = +m.nb; out.total = +m.total; } { const a = attrDe(m); if (Object.keys(a).length) { out.attr = a; out.attrRepeat = true; } }   // prélèvement suivant : même provenance que le 1er don
         if (m.ambassadeur) out.ambassadeur = m.ambassadeur;
-        if (m.proche) { const pr = acc.prochesDe((load().users || {})[String(cu.email || '').toLowerCase()]).find(x => x.id === m.proche); out.proche = m.proche; if (pr && !pr.supprime && pr.lien) out.vuPar = pr.lien; }   // don mensuel au nom d'un proche relié
+        if (m.proche) out.proche = m.proche;   // don mensuel au nom du conjoint : le reçu reste dans le compte de celui qui donne (plus de lien entre comptes)
         const d2 = load(); d2.receipts[inv.id] = out; save(d2); await notifyAdmin(out);
         console.log('[webhook] invoice.paid', inv.id, '-> reçu', out.numero, '(mensualité n°' + n + ')');
       }
@@ -426,8 +426,9 @@ app.post('/api/intent', async (req, res) => {
     const fete = await lignesFete(req.body); if (fete) req.body.montant = fete.total / 100;   // le total est recalculé ici ; le don d'une fête / action peut aussi être mensuel ou réparti en plusieurs fois
     const sess = acc.getSession(req); let proche = null;
     if (req.body.procheId) {
-      if (!sess) throw new Error("Connectez-vous pour faire un don au nom d'une autre personne.");
+      if (!sess) throw new Error("Connectez-vous pour faire un don au nom de votre conjoint.");
       proche = acc.procheDe(sess.email, String(req.body.procheId)); if (!proche) throw new Error('Profil introuvable. Rechargez la page.');
+      if (!proche.conjoint) throw new Error('Le reçu fiscal ne peut être établi qu\'à votre nom, à celui de votre conjoint ou de votre société : confirmez que cette personne est votre conjoint.');   // loi : jamais au nom d'un ami, d'un enfant, d'un parent
       Object.assign(req.body, { type: 'particulier', raisonSociale: '', siren: '', prenom: proche.prenom, nom: proche.nom, adresse: proche.adresse, cp: proche.cp, ville: proche.ville, tel: proche.tel || '', email: sess.email });
     }
     const don = validerDonateur(req.body, req.headers.cookie);
@@ -519,7 +520,7 @@ async function receiptForPayment(id) {
     out.affectation = p.affectation; out.mensuel = !!p.mensuel; if (p.fin) out.fin = p.fin; if (p.nb) { out.nb = p.nb; out.total = p.total; } if (p.attr && Object.keys(p.attr).length) out.attr = p.attr; if (p.amb) out.ambassadeur = p.amb; if (p.besoin) { out.besoin = p.besoin; if (p.besoinNom) out.besoinNom = true; }   // cagnotte : le nom n'est public que si le donateur l'a demandé
     if (p.lignes) out.lignes = p.lignes;
     const d2 = load(); d2.receipts[id] = out; delete d2.pending[id];
-    if (out.proche && p.owner) { const pr = acc.prochesDe((d2.users || {})[p.owner]).find(x => x.id === out.proche); if (pr && !pr.supprime && pr.lien) out.vuPar = pr.lien; }
+    // don au nom du conjoint : le reçu reste dans le compte de celui qui a donné (1er déc 2026 : plus de lien entre comptes, plus de vuPar)
     acc.relier(d2); save(d2);   // proche relié : le reçu devient visible dans son espace
     await notifyAdmin(out);
     if (p.owner && p.saveProfile && !p.proche) acc.saveProfileFromForm(p.owner, p.type, p.form);   // « enregistrer mes informations »
