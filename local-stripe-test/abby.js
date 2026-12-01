@@ -226,11 +226,20 @@ async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = requ
   const etat = L[0].meta.regul_etat || '', regulId = L[0].meta.regul_abby || '';
   const noter = async v => { for (const x of L) await stripe2.invoices.update(x.facture, { metadata: v }); };
   if (etat === 'faite') {
-    if (annexe && mode === 'envoi' && L[0].meta.regul_annexe !== 'envoyee') {   // facture de régularisation envoyée, annexe pas encore partie
+    const nonEnvoyee = L[0].meta.abby_etat !== 'envoyee', sansAnnexe = annexe && L[0].meta.regul_annexe !== 'envoyee';
+    if (mode === 'envoi' && (nonEnvoyee || sansAnnexe)) {
       const re = L[0].meta.regul_rembourse ? await stripe2.refunds.retrieve(L[0].meta.regul_rembourse) : null;
       const c0 = contenu(NOVEMBRE, L, re ? { montant: re.amount, sur: re.payment_intent, id: re.id, le: pj(re.created) } : null);
-      await annexe({ c: c0, numero: L[0].meta.regul_numero, liste: L, apercu: false }); await noter({ regul_annexe: 'envoyee' });
-      return { ok: true, fait: true, etat: 'annexe', id: regulId, numero: L[0].meta.regul_numero };
+      let numero = L[0].meta.regul_numero;
+      if (nonEnvoyee) {   // finalisée et payée en mode « brouillon » : la facture elle-même part maintenant (jamais refinalisée ni re-payée)
+        numero = await finaliser(client(cle, f), regulId, c0, true, emailAsso) || numero;
+        await noter({ abby_etat: 'envoyee', abby_numero: numero || '', regul_numero: numero || '' });
+      }
+      if (sansAnnexe) {
+        try { await annexe({ c: c0, numero, liste: L, apercu: false }); await noter({ regul_annexe: 'envoyee' }); }
+        catch (e) { return { ok: false, fait: true, etat: 'faite', id: regulId, numero, raison: 'facture ' + numero + ' envoyée, mais annexe NON envoyée : ' + e.message }; }
+      }
+      return { ok: true, fait: true, etat: nonEnvoyee ? 'envoyee' : 'annexe', id: regulId, numero };
     }
     return { ok: true, fait: false, raison: 'régularisation de novembre déjà faite', id: regulId, numero: L[0].meta.regul_numero };
   }

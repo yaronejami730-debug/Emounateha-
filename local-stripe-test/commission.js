@@ -477,7 +477,7 @@ function monter(app, { stripe, adminOk, mailer, load, save, pdfTampon, stripe2 =
         // pas d'écriture dans le fichier des dons ici (route hors verrou) : au plus une alerte au passage de 10 h et une à celui de 21 h
         const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }));
         if (h === 10 || h === 21) {
-          const t = 'Facture(s) Abby bloquée(s) — rien n\'a été finalisé ni envoyé :\n\n' + ko.map(x => '• Période du ' + x.periode.du + ' au ' + x.periode.au + ' : ' + x.raison).join('\n');
+          const t = 'Facture(s) Abby à vérifier :\n\n' + ko.map(x => '• Période du ' + x.periode.du + ' au ' + x.periode.au + (x.fait ? ' (facture ' + (x.numero || '') + ' déjà envoyée)' : ' (rien finalisé ni envoyé)') + ' : ' + x.raison).join('\n');
           try { await mailer.send({ to, toName: 'Prestataire technique', subject: '⚠ Facture Abby bloquée — à vérifier', text: t, html: '<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">' + escH(t) + '</pre>' }); } catch (e) { console.error('abby alerte', e.message); }
         }
       }

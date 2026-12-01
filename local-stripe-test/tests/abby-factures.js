@@ -114,6 +114,11 @@ const CLE = 'cle-essai', P = { du: '2026-12-07', au: '2026-12-13' }, APRES = H('
     ok(/remboursé sur la carte de l'association le 02\/12\/2026 \(remboursement Stripe re_1 sur le paiement pi_n1\), en complément de l'avoir AV-2026-0004 annulant la facture FAC-2026-0026/.test(nv.infos.footerNote), 'pied : remboursement, son identifiant et l\'avoir cité', nv.infos.footerNote);
     x = await A.regulariser({ stripe: asso, stripe2: S6, clientStripe: 'cus', C, mode: 'brouillon', cle: CLE, f: A6.f, maintenant: H('2026-12-05', '12:00') });
     ok(!x.fait && /déjà faite/.test(x.raison) && S6.remboursements.length === 1, 'les jours suivants : rien (jamais deux remboursements)', x);
+    x = await A.regulariser({ stripe: asso, stripe2: S6, clientStripe: 'cus', C, mode: 'envoi', cle: CLE, emailAsso: 'a@b.fr', f: A6.f, maintenant: H('2026-12-06', '12:00') });
+    ok(x.ok && x.etat === 'envoyee' && nv.envoi && S6.remboursements.length === 1 && nv.paiements.reduce((t, p) => t + p.amount, 0) === 6600, 'passage en mode envoi : la facture finalisée en brouillon part enfin (sans nouveau remboursement ni paiement)', x);
+    const envoiAvant = JSON.stringify(nv.envoi);
+    x = await A.regulariser({ stripe: asso, stripe2: S6, clientStripe: 'cus', C, mode: 'envoi', cle: CLE, emailAsso: 'a@b.fr', f: A6.f, maintenant: H('2026-12-06', '13:00') });
+    ok(!x.fait && /déjà faite/.test(x.raison) && JSON.stringify(nv.envoi) === envoiAvant, 'ensuite : jamais renvoyée', x);
     // annulée sans brouillon montré : rien
     const S7 = fauxStripe({ factures: nouv() }), A7 = fauxAbby({ avoir: true });
     x = await A.regulariser({ stripe: asso, stripe2: S7, clientStripe: 'cus', C, mode: 'brouillon', cle: CLE, f: A7.f, maintenant: H('2026-12-02', '10:00') });
