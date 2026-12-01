@@ -46,6 +46,8 @@ async function don(montant) { const i = await call('POST', '/api/intent', { ...P
   await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });   // retour sur la page
   v = null; for (let k = 0; k < 40 && !(v && /65/.test(v)); k++) { await wait(250); v = await total(); }
   ok(/^65/.test(v || ''), 'retour sur la page : 65 € affichés tout seuls, sans recharger', v);
+  const tt = await call('GET', '/api/besoins/totaux');
+  ok(tt.st === 200 && tt.j && tt.j.totaux && tt.j.totaux['essai-rapidite'] === 6500, 'totaux de toutes les cagnottes en une demande : 65 € pour celle-ci (en centimes)', tt.j);
   ok(!errs.length, 'aucune erreur JavaScript', errs);
   await fin();
 })().catch(async e => { console.log('  ECHEC erreur du test', e.message, log.slice(-800)); fail++; await fin(); });

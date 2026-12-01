@@ -39,7 +39,16 @@ const load = () => {
   if (!fs.existsSync(DATA)) return { counters: {}, pending: {}, receipts: {} };
   return JSON.parse(vault.readFile(DATA).toString('utf8'));      // fichier illisible ou modifié : on s'arrête plutôt que d'écraser les données
 };
-const save = d => vault.writeFile(DATA, JSON.stringify(d));       // data.json est chiffré (AES-256-GCM)
+const save = d => { parBesoinCache.v = null; return vault.writeFile(DATA, JSON.stringify(d)); };       // data.json est chiffré (AES-256-GCM) ; tout enregistrement remet à zéro le cache des cagnottes
+// Dons de chaque cagnotte, en UNE lecture du fichier des dons (qui est déchiffré en entier à chaque load()) : gardé 15 s, remis à zéro à chaque
+// enregistrement. Avant (1er déc 2026), chaque page de cagnotte relisait tout le fichier : ≈ 1,2 s pour afficher le montant, jusqu'à 5 s pour la liste.
+const parBesoinCache = { at: 0, v: null, mt: 0 };
+function donsParBesoin() {
+  let mt = 0; try { mt = fs.statSync(DATA).mtimeMs; } catch (e) {}   // fichier des dons modifié (autre instance, synchronisation) : relu
+  if (parBesoinCache.v && parBesoinCache.mt === mt && Date.now() - parBesoinCache.at < 15000) return parBesoinCache.v;
+  const m = {}; for (const r of Object.values(load().receipts || {})) if (r.besoin) (m[r.besoin] = m[r.besoin] || []).push(r);
+  parBesoinCache.v = m; parBesoinCache.at = Date.now(); parBesoinCache.mt = mt; return m;
+}
 // numéros des vrais reçus : suite de la numérotation de l'association (A2026/00351 = dernier reçu fait avant ce site)
 const DEPART = { 2026: 351 };
 function nextNumero(annee) { // les reçus TEST gardent leur propre compteur
@@ -767,7 +776,7 @@ async function besoinInfo(slug) {
 function besoinFiche(b) {   // ce que la page affiche : la fiche + le total des dons reçus par ce lien
   let collecte = 0, dons = 0, parts = 0; const liste = [];
   const unite = (b.campagne && b.campagne.unite) || 0, plafond = (b.campagne && b.campagne.plafond) || 0;   // campagne « par parts » (Club 'Haï) : chaque tranche de 18 € vaut 1 membre, au plus 10 par don (18 € et 26 € = 1, 180 € et plus = 10) ; sert à donner envie, le vrai compte reste celui des donateurs
-  for (const r of Object.values(load().receipts || {})) if (r.besoin === b.slug) { collecte += r.montant || 0; dons++; parts += unite ? Math.min(plafond || Infinity, Math.max(1, Math.floor((r.montant || 0) / 100 / unite))) : 1; liste.push({ nom: r.besoinNom ? String(r.nom || '').slice(0, 60) : 'Anonyme', montant: r.montant || 0, date: r.dateDon }); }
+  for (const r of donsParBesoin()[b.slug] || []) { collecte += r.montant || 0; dons++; parts += unite ? Math.min(plafond || Infinity, Math.max(1, Math.floor((r.montant || 0) / 100 / unite))) : 1; liste.push({ nom: r.besoinNom ? String(r.nom || '').slice(0, 60) : 'Anonyme', montant: r.montant || 0, date: r.dateDon }); }
   if (b.campagne) {   // campagne : un don = un participant ; aucun montant ne sort d'ici (ni total, ni don par don)
     liste.sort((x, y) => String(y.date).localeCompare(String(x.date)));
     return { slug: b.slug, titre: b.titre, description: b.description || '', actif: !!b.actif, campagne: b.campagne, participants: parts + ((b.campagne && b.campagne.deja) || 0), donateurs: dons, noms: liste.filter(x => x.nom !== 'Anonyme').slice(0, 60).map(x => x.nom) };
@@ -775,6 +784,11 @@ function besoinFiche(b) {   // ce que la page affiche : la fiche + le total des 
   liste.sort((x, y) => String(y.date).localeCompare(String(x.date)));   // anonyme par défaut ; le nom n'apparaît que si le donateur a coché « Afficher mon nom »
   return { slug: b.slug, titre: b.titre, beneficiaire: String(b.beneficiaire || '').slice(0, 120), description: b.description || '', objectif: b.objectif || null, actif: !!b.actif, collecte, dons, donateurs: liste.slice(0, 40).map(x => ({ nom: x.nom, montant: x.montant })) };
 }
+// montant collecté de chaque cagnotte, en une seule demande (ordre de la liste « Toutes les cagnottes » sur le site) ; jamais affiché tel quel
+app.get('/api/besoins/totaux', (req, res) => {
+  const m = donsParBesoin(), out = {}; for (const k in m) out[k] = m[k].reduce((t, r) => t + (r.montant || 0), 0);
+  res.setHeader('Cache-Control', 'no-store'); res.json({ totaux: out });
+});
 app.get('/api/besoin/:slug', async (req, res) => {
   const b = await besoinInfo(String(req.params.slug)); if (!b) return res.status(404).json({ error: 'Cagnotte introuvable' });
   res.setHeader('Cache-Control', 'no-store'); res.json(besoinFiche(b));

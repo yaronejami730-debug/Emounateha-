@@ -91,12 +91,13 @@ function piedDe(c) {
   const remb = !r ? '' : r.id
     ? ' Trop-perçu de ' + eur(r.montant) + ' remboursé sur la carte de l\'association le ' + jourFr(r.le) + ' (remboursement Stripe ' + r.id + ' sur le paiement ' + r.sur + ')' + (r.avoir ? ', en complément de l\'avoir ' + r.avoir + ' annulant la facture ' + ANCIENNE.numero : '') + '.'
     : ' Trop-perçu de ' + eur(r.montant) + ' à rembourser sur la carte de l\'association (paiement ' + r.sur + ') avant l\'émission de cette facture.';
-  return 'Facture réglée par carte bancaire' + (carte ? ' (' + carte + ')' : '') + ', débits des ' + datesFr(c.paiementsBruts.map(p => p.receivedAt)) + '.' + remb + ' Identifiants des paiements Stripe : ' + c.justificatifs.join(', ') + '. Références de paiement ne valant pas facture.';
+  const remplace = c.remplace && !(r && r.avoir) ? ' Cette facture annule et remplace la facture ' + ANCIENNE.numero + ' (avoir ' + c.remplace + ').' : '';
+  return 'Facture réglée par carte bancaire' + (carte ? ' (' + carte + ')' : '') + ', débits des ' + datesFr(c.paiementsBruts.map(p => p.receivedAt)) + '.' + remb + remplace + ' Identifiants des paiements Stripe : ' + c.justificatifs.join(', ') + '. Références de paiement ne valant pas facture.';
 }
 
 // Contenu d'une facture (rien n'est envoyé) : deux lignes avec taux et base, total = somme des débits (nets d'un remboursement), contrôle au centime.
 // liste : prélèvements { id, payeLe, montant, dons, cagnottes, deduit, baseDons, cagBrut, cagNet, cag88 } ; rembourse : { montant, sur, id?, le?, avoir? }
-function contenu(periode, liste, rembourse = null) {
+function contenu(periode, liste, rembourse = null, remplace = '') {
   const s = k => liste.reduce((t, x) => t + (x[k] || 0), 0), dons = s('dons'), cagnottes = s('cagnottes'), brut = s('montant');
   const raisons = [];
   if (liste.some(x => x.deduit)) raisons.push('un prélèvement porte une déduction : interdit (régulariser par avoir et remboursement)');
@@ -114,7 +115,7 @@ function contenu(periode, liste, rembourse = null) {
   const debits = paiements.reduce((t, p) => t + p.amount, 0);
   if (debits !== total) raisons.push('les débits (' + eur(debits) + ') ne sont pas égaux au total de la facture (' + eur(total) + ')');
   if (!(total > 0)) raisons.push('total nul');
-  const c = { periode, lignes, abby: lignes.map(versAbby), dons, cagnottes, total, brut, rembourse, paiementsBruts, paiements, justificatifs: liste.map(x => x.id), controle: !raisons.length, raisons };
+  const c = { periode, lignes, abby: lignes.map(versAbby), dons, cagnottes, total, brut, rembourse, remplace, paiementsBruts, paiements, justificatifs: liste.map(x => x.id), controle: !raisons.length, raisons };
   c.enTete = enTete(periode); c.pied = piedDe(c);
   return c;
 }
@@ -276,6 +277,7 @@ async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = requ
     return { ok: true, fait: true, etat: 'apercu', id, debite, du, trop, contenu: c, attente: 'avoir sur ' + ANCIENNE.numero + ' à faire dans Abby, avec l\'accord de Yarone' };
   }
   if (!regulId) return { ok: false, fait: false, raison: ANCIENNE.numero + ' est annulée mais aucun brouillon de régularisation n\'a été montré : rien n\'est fait' };
+  const avo = (ancienne.assets || [])[0], remplace = (avo && (avo.number || avo.id)) || 'émis dans Abby';
   // étape 2 : remboursement (une seule fois), puis facture finalisée et payée
   if (trop) {   // remboursement noté sur les factures Stripe dès qu'il existe : jamais refait, même des jours après (une clé d'idempotence ne dure que 24 h)
     const deja = L[0].meta.regul_rembourse;
@@ -285,7 +287,7 @@ async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = requ
     const av = (ancienne.assets || [])[0];
     rembourse = { montant: trop, sur: sur.id, id: re.id, le: pj(re.created), avoir: (av && (av.number || av.id)) || 'émis dans Abby' };
   }
-  const c = contenu(NOVEMBRE, L, rembourse);
+  const c = contenu(NOVEMBRE, L, rembourse, remplace);
   if (!c.controle) return { ok: false, fait: false, raison: 'régularisation bloquée : ' + c.raisons.join(' ; '), contenu: c };
   await brouillon(a, regulId, c, NOVEMBRE, maintenant);
   const numero = await finaliser(a, regulId, c, mode === 'envoi', emailAsso);

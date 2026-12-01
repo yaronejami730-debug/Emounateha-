@@ -1527,7 +1527,9 @@ async function besoinsTous(req, res) {
       await ensureBesoins();
       const rows = (await pool.query("select slug, titre, description, case when nom_public then beneficiaire else '' end as beneficiaire from public.besoins where actif and slug <> 'club-emounateha' order by created_at desc, slug limit 200")).rows;
       // ordre : la cagnotte qui a reçu le plus de dons en premier (montant lu sur le serveur des dons, JAMAIS renvoyé à la page)
-      const collecte = await Promise.all(rows.map(async b => { try { const x = await fetch(DON_URL + '/api/besoin/' + b.slug, { signal: AbortSignal.timeout(5000) }); if (x.ok) { const j = await x.json(); return Number(j.collecte) || 0; } } catch (e) {} return 0; }));
+      // une seule demande pour toutes les cagnottes (avant : une par cagnotte, chacune relisant tout le fichier des dons → jusqu'à 5 s)
+      let tot = {}; try { const x = await fetch(DON_URL + '/api/besoins/totaux', { signal: AbortSignal.timeout(4000) }); if (x.ok) tot = (await x.json()).totaux || {}; } catch (e) { /* ordre par défaut */ }
+      const collecte = rows.map(b => Number(tot[b.slug]) || 0);
       // ordre voulu par Yarone (1er déc 2026) : « Familles nombreuses » puis « Un toit adapté » en tête, les autres ensuite selon les dons reçus
       const TETE = ['familles-nombreuses-en-difficulte', 'd82yec'], rang = slug => { const k = TETE.indexOf(slug); return k < 0 ? TETE.length : k; };
       // mises de côté (Yarone, 1er déc 2026) : plus affichées dans la liste, mais rien n'est effacé (dons et reçus gardés)
