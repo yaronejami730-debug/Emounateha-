@@ -460,12 +460,14 @@ function besoinVerse(id) {
   const b = besoinOf(id); if (!b) return; const c = b.compte, vs = [...(b.versements || [])].sort((x, y) => String(y.date).localeCompare(String(x.date)));
   const reste = c && c.reste > 0 ? (c.reste / 100).toFixed(2).replace('.', ',') : '';
   modal(`<h2>Versement pour « ${esc(b.titre)} »</h2>
-    <p class="hint">Faites d'abord le virement depuis la banque de l'association, puis notez-le ici. Le CRM ne déplace aucun argent : il tient seulement le compte.</p>
+    <p class="hint">Notez le versement ici, puis faites le virement depuis la banque de l'association. Une <b>référence</b> est créée : mettez-la dans le libellé du virement pour savoir quel virement va à quel bénéficiaire (facultatif). Le CRM ne déplace aucun argent : il tient seulement le compte.</p>
     ${c ? `<p class="hint">À reverser : <b>${bsEur(c.aReverser)}</b> · déjà versé : <b>${bsEur(b.verse)}</b> · reste dû : <b>${bsEur(Math.max(0, c.reste))}</b></p>` : ''}
     <div class="grid g2"><div><label>Montant versé (€)</label><input id="v_m" inputmode="decimal" value="${reste}" placeholder="ex. 980,00"></div>
       <div><label>Date du virement</label><input id="v_d" type="date" value="${new Date().toLocaleDateString('sv-SE')}"></div></div>
     <label>Note <span class="opt">facultatif</span></label><input id="v_n" maxlength="140" placeholder="ex. virement, chèque n° 1234">
-    ${vs.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Versements notés</h3><table style="width:100%;font-size:14px"><tbody>${vs.map(v => `<tr><td>${new Date(v.date + 'T12:00:00').toLocaleDateString('fr-FR')}</td><td>${esc(v.note || '')}</td><td align="right"><b>${bsEur(v.montant)}</b></td><td align="right"><button class="btn sm bad" title="Retirer ce versement (erreur de saisie)" onclick="besoinVerseDel('${id}','${v.id}')">✕</button></td></tr>`).join('')}</tbody></table>` : ''}
+    <label>E-mail du bénéficiaire <span class="opt">facultatif — pour lui envoyer le reçu de versement</span></label><input id="v_e" type="email" maxlength="160" placeholder="ex. beneficiaire@exemple.fr" value="${esc(((vs.find(v => v.email) || {}).email) || '')}">
+    <label class="ck" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="v_r" type="checkbox" checked> Créer une référence de virement (à mettre dans le libellé du virement)</label>
+    ${vs.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Versements notés</h3><table style="width:100%;font-size:14px"><tbody>${vs.map(v => `<tr><td>${new Date(v.date + 'T12:00:00').toLocaleDateString('fr-FR')}</td><td>${v.ref ? '<code>' + esc(v.ref) + '</code> ' : ''}${esc(v.note || '')}</td><td align="right"><b>${bsEur(v.montant)}</b></td><td align="right"><button class="btn sm bad" title="Retirer ce versement (erreur de saisie)" onclick="besoinVerseDel('${id}','${v.id}')">✕</button></td></tr>`).join('')}</tbody></table>` : ''}
     <div class="row r" style="margin-top:22px"><button class="btn" onclick="closeModal()">Fermer</button><button class="btn pri" id="v_go" onclick="besoinVerseSave('${id}')">Noter le versement</button></div>`);
 }
 async function besoinVerseSave(id) {
@@ -473,7 +475,7 @@ async function besoinVerseSave(id) {
   const b = besoinOf(id), c = b && b.compte, cents = Math.round(parseFloat(montant.replace(/\s/g, '').replace(',', '.')) * 100);
   if (c && cents > Math.max(0, c.reste) && !confirm('Ce montant dépasse le reste dû (' + bsEur(Math.max(0, c.reste)) + '). Le noter quand même ?')) return;
   $('#v_go').disabled = true;
-  try { await api('POST', '/besoins/' + id + '/versements', { montant, date: $('#v_d').value, note: $('#v_n').value.trim() }); closeModal(); await load(); await render(); toast('Versement noté'); }
+  try { const r = await api('POST', '/besoins/' + id + '/versements', { montant, date: $('#v_d').value, note: $('#v_n').value.trim(), email: $('#v_e').value.trim(), reference: $('#v_r').checked }); closeModal(); await load(); await render(); toast(r.versement && r.versement.ref ? 'Versement noté — référence à mettre dans le libellé du virement : ' + r.versement.ref : 'Versement noté'); }
   catch (e) { $('#v_go').disabled = false; toast(e.message, true); }
 }
 async function besoinVerseDel(id, vid) { if (!confirm('Retirer ce versement du compte ? (à faire seulement en cas d\'erreur de saisie)')) return;

@@ -1978,6 +1978,14 @@ async function api(req, res, url) {
       if (!Number.isFinite(montant) || montant < 1 || montant > 100000000) return send(res, 400, { error: 'Montant invalide' });
       const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? body.date : jourParis();
       const v = { id: uid(), montant, date, note: String(body.note || '').trim().slice(0, 140), at: new Date().toISOString() };
+      // e-mail du bénéficiaire (facultatif) : servira à lui envoyer le reçu de versement (Yarone, 1er déc 2026)
+      const em = String(body.email || '').trim().toLowerCase().slice(0, 160); if (em) { if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return send(res, 400, { error: 'E-mail du bénéficiaire invalide' }); v.email = em; }
+      // référence de versement (facultative, Yarone, 1er déc 2026) : créée quand on NOTE le versement, AVANT de faire le virement ; on la met dans
+      // le libellé du virement pour savoir quel virement va à quel bénéficiaire. Suite unique par année : EMOV2026-0001, EMOV2026-0002…
+      if (body.reference !== false) {
+        const an = date.slice(0, 4), q = await pool.query("select coalesce(max(substring(v->>'ref' from '([0-9]+)$')::int), 0) as n from public.besoins, jsonb_array_elements(versements) v where v->>'ref' like $1", ['EMOV' + an + '-%']);
+        v.ref = 'EMOV' + an + '-' + String(Number(q.rows[0].n) + 1).padStart(4, '0');
+      }
       const u = await pool.query('update public.besoins set versements = versements || $1::jsonb where id = $2', [JSON.stringify([v]), parts[1]]);
       if (!u.rowCount) return send(res, 404, { error: 'Besoin introuvable' });
       return send(res, 200, { ok: true, versement: v });
