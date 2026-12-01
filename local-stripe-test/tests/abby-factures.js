@@ -145,7 +145,11 @@ const CLE = 'cle-essai', P = { du: '2026-12-07', au: '2026-12-13' }, APRES = H('
     ok(m.controle && /Annexe à la facture n° FAC-2026-0031/.test(m.subject) && /pi_A/.test(m.html) && /Cagnotte « Famille X »/.test(m.html) && /R-2/.test(m.csv) && /16,88/.test(m.csv), 'annexe : prélèvement pi_…, virement, calcul, chaque don (reçu, cagnotte), CSV ; contrôle au centime OK', m.text);
     ok(/YARONE JAMI EI — YJ SOLUTION/.test(m.html) && !/logo-asso/.test(m.html) && /ne détient aucun fonds/.test(m.html), 'document du prestataire (pas le logo de l\'association), « ne détient aucun fonds »');
     const faux = AN.construire({ numero: 'X', c: cA, prelevements: [{ id: 'pi_A', payeLe: '2026-12-08', montant: 1688, virements: [{ ...l1, commission: 1700 }] }] });
-    ok(!faux.controle && /ÉCHEC/.test(faux.html), 'commissions ≠ prélevé : contrôle en échec (la route n\'envoie rien)'); }
+    ok(!faux.controle && /ÉCHEC/.test(faux.html), 'commissions ≠ prélevé : contrôle en échec (la route n\'envoie rien)');
+    const cN = A.contenu(A.NOVEMBRE, [{ id: 'pi_1', payeLe: '2026-11-16', montant: 5000, dons: 4600, cagnottes: 400, baseDons: 1, cagBrut: 1, cagNet: 1, cag88: 0 }, { id: 'pi_2', payeLe: '2026-11-27', montant: 1759, dons: 1759, cagnottes: 0, baseDons: 1 }]);
+    const PN = [{ id: 'pi_1', payeLe: '2026-11-16', montant: 5000, virements: [{ ...l1, commission: 4900 }] }, { id: 'pi_2', payeLe: '2026-11-27', montant: 1759, virements: [{ ...l1, commission: 1859 }] }];
+    const rN = AN.construire({ numero: 'FAC-N', c: cN, prelevements: PN, regul: true });
+    ok(rN.controle && /ancienne règle/.test(rN.html) && !AN.construire({ numero: 'FAC-N', c: cN, prelevements: PN }).controle, 'novembre (régularisation) : total juste au centime suffit, écart ligne à ligne expliqué ; ailleurs chaque prélèvement doit tomber juste'); }
 
   T('Transition : prélèvements de décembre faits par l\'ancien code (factures Stripe)');
   { const PD = { du: '2026-12-01', au: '2026-12-06' }, ancienPI = { id: 'pi_old', object: 'payment_intent', status: 'succeeded', amount: 1688, amount_received: 1688, created: ts('2026-12-01'), metadata: {} };
@@ -165,7 +169,7 @@ const CLE = 'cle-essai', P = { du: '2026-12-07', au: '2026-12-13' }, APRES = H('
   const com = fs.readFileSync(path.join(ROOT, 'commission.js'), 'utf8'), st = fs.readFileSync(path.join(ROOT, 'store.js'), 'utf8'), site = fs.readFileSync(path.join(ROOT, '..', 'server.js'), 'utf8');
   ok(/base_dons:/.test(com) && /cag_brut: S\('brutBesoin'\)/.test(com) && /cag_88: S\('personneBesoin'\)/.test(com) && /paymentIntents\.create\(/.test(com) && !/invoices\.create\(|invoiceItems\.create\(/.test(com), 'chaque prélèvement est un simple paiement qui enregistre parts ET bases (aucune facture Stripe)');
   ok(/const deduit = 0;/.test(com) && !/await tropPercu\(/.test(com), 'plus aucune déduction sur un prélèvement');
-  ok(/annexe-facture'\)\.construire/.test(com) && /ABBY\.facturer\(\{ stripe2, clientStripe: CLIENT, periode, emailAsso, annexe, recalcul \}\)/.test(com) && /\[emailAsso, moi\]/.test(com), 'route : annexe envoyée à l\'association avec copie au prestataire');
+  ok(/annexe-facture'\)\.construire/.test(com) && /ABBY\.facturer\(\{ stripe2, clientStripe: CLIENT, periode, emailAsso, annexe, recalcul \}\)/.test(com) && /\[emailAsso, moi\]/.test(com) && /construire\(\{ numero, c, prelevements: P, regul \}\)/.test(com), 'route : annexe envoyée à l\'association avec copie au prestataire');
   ok(/ABBY\.regulariser\(/.test(com) && /ABBY\.periodes\(Date\.now\(\)\)/.test(com) && /Facture Abby bloquée/.test(com), 'route : régularisation de novembre, périodes coupées au mois, alerte si bloquée');
   ok(/admin\\\/abby\\\/facturer/.test(st) && !/save\(d\)/.test(com.slice(com.indexOf("'/api/admin/abby/facturer'"), com.indexOf("'/api/admin/commission/envoyer'"))), 'la facturation Abby ne bloque ni n\'écrit la base des dons');
   ok(/await factureAbby\(\);/.test(site) && /parisHour\(\) \+ ' r3'/.test(site), 'serveur du site : un passage par heure à partir de 10 h');

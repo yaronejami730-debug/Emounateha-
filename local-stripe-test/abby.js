@@ -254,7 +254,7 @@ async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = requ
         await noter({ abby_etat: 'envoyee', abby_numero: numero || '', regul_numero: numero || '' });
       }
       if (sansAnnexe) {
-        try { await annexe({ c: c0, numero, liste: L, apercu: false }); await noter({ regul_annexe: 'envoyee' }); }
+        try { await annexe({ c: c0, numero, liste: L, apercu: false , regul: true }); await noter({ regul_annexe: 'envoyee' }); }
         catch (e) { return { ok: false, fait: true, etat: 'faite', id: regulId, numero, raison: 'facture ' + numero + ' envoyée, mais annexe NON envoyée : ' + e.message }; }
       }
       return { ok: true, fait: true, etat: nonEnvoyee ? 'envoyee' : 'annexe', id: regulId, numero };
@@ -273,7 +273,7 @@ async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = requ
     const c = contenu(NOVEMBRE, L, rembourse);
     if (!c.controle) return { ok: false, fait: false, raison: 'régularisation bloquée : ' + c.raisons.join(' ; '), contenu: c };
     const id = await brouillon(a, regulId, c, NOVEMBRE, maintenant);
-    if (!regulId) { await noter({ regul_abby: id, regul_etat: 'apercu' }); if (annexe) await annexe({ c, numero: null, liste: L, apercu: true }).catch(e => console.error('annexe (aperçu)', e.message)); }
+    if (!regulId) { await noter({ regul_abby: id, regul_etat: 'apercu' }); if (annexe) await annexe({ c, numero: null, liste: L, apercu: true , regul: true }).catch(e => console.error('annexe (aperçu)', e.message)); }
     return { ok: true, fait: true, etat: 'apercu', id, debite, du, trop, contenu: c, attente: 'avoir sur ' + ANCIENNE.numero + ' à faire dans Abby, avec l\'accord de Yarone' };
   }
   if (!regulId) return { ok: false, fait: false, raison: ANCIENNE.numero + ' est annulée mais aucun brouillon de régularisation n\'a été montré : rien n\'est fait' };
@@ -292,7 +292,7 @@ async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = requ
   await brouillon(a, regulId, c, NOVEMBRE, maintenant);
   const numero = await finaliser(a, regulId, c, mode === 'envoi', emailAsso);
   await noter({ regul_etat: 'faite', regul_numero: numero || '', abby: regulId, abby_etat: mode === 'envoi' ? 'envoyee' : 'finalisee', abby_numero: numero || '' });
-  if (annexe && mode === 'envoi') { try { await annexe({ c, numero, liste: L, apercu: false }); await noter({ regul_annexe: 'envoyee' }); } catch (e) { return { ok: false, fait: true, etat: 'faite', id: regulId, numero, raison: 'facture ' + numero + ' faite, mais annexe NON envoyée : ' + e.message }; } }
+  if (annexe && mode === 'envoi') { try { await annexe({ c, numero, liste: L, apercu: false , regul: true }); await noter({ regul_annexe: 'envoyee' }); } catch (e) { return { ok: false, fait: true, etat: 'faite', id: regulId, numero, raison: 'facture ' + numero + ' faite, mais annexe NON envoyée : ' + e.message }; } }
   return { ok: true, fait: true, etat: 'faite', id: regulId, numero, debite, du, trop, rembourse, contenu: c };
 }
 module.exports = { partager, payees, contenu, facturer, regulariser, prelevementsNovembre, association, centimes, periodes, enTete, piedDe, finDeMois, heureParis, SOIR, ANCIENNE, NOVEMBRE };

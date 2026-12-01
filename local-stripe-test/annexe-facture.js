@@ -11,12 +11,13 @@ const th = 'padding:6px 5px;border-bottom:2px solid ' + G.TEAL + ';font-size:10p
 const td = 'padding:5px;border-bottom:1px solid ' + G.TRAIT + ';font-size:11px;text-align:right;white-space:nowrap';
 
 // prelevements : [{ id, payeLe, montant, virements: [ligneVirement…] }] ; c : contenu de la facture (abby.js) ; numero : n° Abby
-function construire({ numero, c, prelevements }) {
+function construire({ numero, c, prelevements, regul = false }) {
   const P = prelevements, tot = (L, f) => L.reduce((t, x) => t + f(x), 0);
   const comV = l => l.commission, comP = p => tot(p.virements, comV);
   const preleve = tot(P, p => p.montant), rb = (c.rembourse && c.rembourse.montant) || 0, calcule = tot(P, comP);
-  // régularisation : les prélèvements d'origine dépassent le dû ; ailleurs : chaque prélèvement = la commission de ses virements
-  const controle = calcule === c.total && preleve - rb === c.total && (rb ? true : P.every(p => comP(p) === p.montant));
+  // régularisation (novembre 2026) : les prélèvements d'origine suivaient l'ancienne règle (cagnottes à 7 %, remise), seul le TOTAL doit tomber juste ;
+  // ailleurs : chaque prélèvement = la commission de ses virements, au centime
+  const controle = calcule === c.total && preleve - rb === c.total && (rb || regul ? true : P.every(p => comP(p) === p.montant));
   const titre = 'Annexe à la facture n° ' + (numero || '(brouillon)');
   const per = 'du ' + jourFr(c.periode.du) + ' au ' + jourFr(c.periode.au);
   const tete = `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0 0 18px;border-bottom:3px solid ${G.TEAL}"><tr><td style="padding:0 0 10px"><b style="font-size:15px;color:${G.ENCRE}">YARONE JAMI EI — YJ SOLUTION</b><br><span style="font-size:12px;color:${G.GRIS}">Prestation technique pour la collecte de dons en ligne</span></td><td style="padding:0 0 10px;text-align:right"><b style="font-size:18px;color:${G.TEAL}">${esc(titre)}</b><br><span style="font-size:12px;color:${G.GRIS}">Relevé des prélèvements — période ${esc(per)}</span></td></tr></table>`;
@@ -34,7 +35,7 @@ function construire({ numero, c, prelevements }) {
   const D = V.flatMap(({ p, l }) => (l.detail || []).map(d => ({ p, l, d })));
   const t3 = `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse"><tr><th style="${th};text-align:left">Date</th><th style="${th};text-align:left">Type</th><th style="${th};text-align:left">Libellé / cagnotte</th><th style="${th};text-align:left">N° de reçu</th><th style="${th}">Montant</th><th style="${th}">Frais Stripe</th><th style="${th}">Net</th></tr>` +
     D.map(({ d }) => `<tr><td style="${td};text-align:left">${esc(jourT(d.t))}</td><td style="${td};text-align:left">${esc(d.genre)}</td><td style="${td};text-align:left;white-space:normal">${esc(d.cagnotte ? 'Cagnotte « ' + d.cagnotte + ' »' : d.libelle)}</td><td style="${td};text-align:left">${esc(d.recu)}</td><td style="${td}">${eur(d.brut)}</td><td style="${td}">${eur(d.frais)}</td><td style="${td}">${eur(d.net)}</td></tr>`).join('') + '</table>';
-  const ctrl = G.note([controle ? 'Contrôle au centime : OK. La somme des commissions calculées sur les virements est égale ' + (rb ? 'au total prélevé moins le remboursement, et ' : '') + 'au total de la facture (' + eur(c.total) + ').' : 'Contrôle au centime : ÉCHEC — ce relevé n\'est pas envoyé.',
+  const ctrl = G.note([...(regul ? ['Régularisation de novembre 2026 : les prélèvements de novembre ont été calculés avec l\'ancienne règle (cagnottes « Besoins » à 7 %, remise de régularisation). Ligne par ligne, « Commission calculée » (nouvelle règle) et « Prélevé » peuvent donc différer ; le total, lui, est identique au centime. Cette facture annule et remplace la facture ' + 'FAC-2026-0026.'] : []), controle ? 'Contrôle au centime : OK. La somme des commissions calculées sur les virements est égale ' + (rb ? 'au total prélevé moins le remboursement, et ' : '') + 'au total de la facture (' + eur(c.total) + ').' : 'Contrôle au centime : ÉCHEC — ce relevé n\'est pas envoyé.',
     'Dons généraux : 7 % de la base nette (dons encaissés, moins les frais Stripe, remboursements et litiges), arrondi au centime par virement.',
     'Cagnottes « Besoins » : 88 % du don reversés au bénéficiaire ; le solde après frais Stripe est partagé par moitié entre le prestataire et l\'association (annexe « Frais de collecte des cagnottes » du contrat).']);
   const corps = tete + intro + G.partie(1, 'Prélèvements sur la carte de l\'association') + t1 + G.partie(2, 'Calcul de la commission, virement par virement') + t2 + G.partie(3, 'Détail des dons (' + D.length + ' mouvement' + (D.length > 1 ? 's' : '') + ')') + t3 + ctrl +
