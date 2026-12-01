@@ -1529,7 +1529,9 @@ async function besoinsTous(req, res) {
       const collecte = await Promise.all(rows.map(async b => { try { const x = await fetch(DON_URL + '/api/besoin/' + b.slug, { signal: AbortSignal.timeout(5000) }); if (x.ok) { const j = await x.json(); return Number(j.collecte) || 0; } } catch (e) {} return 0; }));
       // ordre voulu par Yarone (1er déc 2026) : « Familles nombreuses » puis « Un toit adapté » en tête, les autres ensuite selon les dons reçus
       const TETE = ['familles-nombreuses-en-difficulte', 'd82yec'], rang = slug => { const k = TETE.indexOf(slug); return k < 0 ? TETE.length : k; };
-      const ordre = rows.map((b, i) => ({ b, c: collecte[i], i })).sort((x, y) => rang(x.b.slug) - rang(y.b.slug) || y.c - x.c || x.i - y.i).map(x => x.b);
+      // mises de côté (Yarone, 1er déc 2026) : plus affichées dans la liste, mais rien n'est effacé (dons et reçus gardés)
+      const DE_COTE = ['retard-de-loyer'];
+      const ordre = rows.map((b, i) => ({ b, c: collecte[i], i })).filter(x => !DE_COTE.includes(x.b.slug)).sort((x, y) => rang(x.b.slug) - rang(y.b.slug) || y.c - x.c || x.i - y.i).map(x => x.b);
       tousCache.v = ordre.map(b => ({ slug: b.slug, titre: b.titre, beneficiaire: b.beneficiaire || '', description: b.description || '', lien: DON_URL + '/besoin/' + b.slug }));
       tousCache.at = Date.now();
     } catch (e) { console.error('[besoins tous]', e.message); }
