@@ -175,7 +175,7 @@ function metaVirements(ids) { const m = {}; let i = 0, cur = ''; for (const id o
 async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Date.now(), actif = process.env.COMMISSION_ENCAISSER === 'oui' }) {
   if (!actif) simuler = true;
   const out = { ok: true, mode: stripe2 && !simuler ? 'reel' : 'simulation', taux: TAUX, client: CLIENT };
-  let pmSeule = null, pmId = null, emailAsso = null;
+  let pmSeule = null, pmId = null;
   if (stripe2 && estLive(process.env.STRIPE_SECRET_KEY) !== estLive(process.env.STRIPE_COMMISSION_KEY)) return { ok: false, error: 'Les deux clés Stripe ne sont pas du même mode (test / réel) : rien n\'est fait.' };
   let factures = [];
   if (stripe2) {
@@ -183,7 +183,7 @@ async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Da
     const c = await stripe2.customers.retrieve(CLIENT, { expand: ['invoice_settings.default_payment_method', 'default_source'] });
     if (!c || c.deleted) return { ok: false, error: 'Client ' + CLIENT + ' introuvable sur le compte Stripe du prestataire.' };
     const pm = c.invoice_settings && c.invoice_settings.default_payment_method, src = c.default_source; let carte = pm && pm.card ? pm.card : src && src.object === 'card' ? src : null, nbCartes = carte ? 1 : 0;
-    emailAsso = c.email || null; pmId = pm && pm.card ? pm.id : src && src.object === 'card' ? src.id : null;
+    pmId = pm && pm.card ? pm.id : src && src.object === 'card' ? src.id : null;
     if (!carte) {   // pas de carte « par défaut » : si le client n'a qu'UNE carte enregistrée, c'est elle ; s'il en a plusieurs, on ne choisit pas à sa place
       const L = (await stripe2.paymentMethods.list({ customer: CLIENT, type: 'card', limit: 5 })).data || []; nbCartes = L.length;
       if (L.length === 1) { carte = L[0].card; pmSeule = L[0].id; pmId = L[0].id; }
@@ -244,7 +244,7 @@ async function encaisser({ stripe, stripe2, simuler, recus = {}, maintenant = Da
   try {
     pi = await stripe2.paymentIntents.create({ amount: montant, currency: 'eur', customer: CLIENT, payment_method: pmId, off_session: true, confirm: true,
       description: `Commission de ${libTaux(TAUX, lignes.some(l => l.netBesoin))} sur les dons nets reçus — ${periode} (facture hebdomadaire émise par Abby)`,
-      ...(emailAsso ? { receipt_email: emailAsso } : {}), metadata: meta }, { idempotencyKey: cle });
+      metadata: meta }, { idempotencyKey: cle });   // pas de reçu envoyé (Yarone, 1er déc 2026) : il reste dans Stripe ; l'association reçoit la facture Abby de la semaine avec les identifiants
   } catch (e) {
     const p = e && e.raw && e.raw.payment_intent;   // carte refusée : Stripe garde le paiement (à réessayer), il porte déjà la liste des virements
     if (!p) throw e;

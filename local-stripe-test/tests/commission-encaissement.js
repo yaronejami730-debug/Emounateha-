@@ -54,7 +54,7 @@ function monde() {
   { const p = { status: 'paid', currency: 'eur', arrival_date: J('2026-07-06') }; ok(!C.echu(p, Date.parse('2026-07-06T10:29:00Z')) && C.echu(p, Date.parse('2026-07-06T10:30:00Z')), 'heure d\'été : 12 h 30 de Paris = 10 h 30 UTC'); }
   { const pi = W.paiements[0];
     ok(W.sansFacture() && !W.factures.length, 'AUCUNE facture Stripe créée : c\'est un simple paiement (la facture de la semaine est faite par Abby)', W.appels);
-    ok(pi.off_session && pi.confirm && pi.payment_method === 'pm_defaut' && pi.receipt_email === 'emounateha770@exemple.fr', 'paiement : carte enregistrée, hors session, reçu de paiement Stripe envoyé à l\'association', pi);
+    ok(pi.off_session && pi.confirm && pi.payment_method === 'pm_defaut' && !pi.receipt_email, 'paiement : carte enregistrée, hors session, AUCUN reçu envoyé (il reste dans Stripe ; l\'association reçoit la facture Abby)', pi);
     ok(/16\/11\/2026/.test(pi.description) && /7 %/.test(pi.description) && /Abby/.test(pi.description), 'libellé du paiement : date du virement, taux, facture émise par Abby', pi.description);
     ok(pi.metadata.commission === '1' && pi.metadata.v0 === 'po_A' && pi.metadata.dons === '688' && pi.metadata.cagnottes === '0' && pi.metadata.deduit === '0', 'le paiement garde le virement couvert et le partage dons / cagnottes (relus par la facture Abby)', pi.metadata); }
   r = await W.run(H('2026-11-18', '09:00')); ok(r.rien && W.paiements.length === 1 && W.encaisse() === 688, 'le lendemain : rien de plus (pas de double encaissement)', r);
