@@ -123,6 +123,15 @@ const CLE = 'cle-essai', P = { du: '2026-12-07', au: '2026-12-13' }, APRES = H('
     const S7 = fauxStripe({ factures: nouv() }), A7 = fauxAbby({ avoir: true });
     x = await A.regulariser({ stripe: asso, stripe2: S7, clientStripe: 'cus', C, mode: 'brouillon', cle: CLE, f: A7.f, maintenant: H('2026-12-02', '10:00') });
     ok(x.ok === false && !S7.remboursements.length, 'FAC-2026-0026 annulée sans brouillon montré à Yarone : rien n\'est fait', x);
+    // réponse d'Abby emballée dans « data », ou annulation vue seulement par canceledAt / montant annulé : l'avoir est quand même reconnu
+    for (const [nom, forme] of [['réponse emballée dans « data »', f => ({ data: f })], ['seulement canceledAt', f => ({ ...f, isCanceled: undefined, assets: undefined, canceledAt: 1796144591 })], ['seulement le montant annulé', f => ({ ...f, isCanceled: undefined, assets: undefined, cancelledAmountWithTax: 6759 })]]) {
+      const S9b = fauxStripe({ factures: nouv() }), A9b = fauxAbby();
+      await A.regulariser({ stripe: asso, stripe2: S9b, clientStripe: 'cus', C, mode: 'brouillon', cle: CLE, f: A9b.f, maintenant: H('2026-12-02', '10:00') });
+      const vraie = A9b.f; A9b.factures[A.ANCIENNE.id].isCanceled = true; A9b.factures[A.ANCIENNE.id].assets = [{ id: 'av1', number: 'AV-2026-0004' }];
+      const f2 = async (u, o) => { if (/\/v2\/billing\/invoice\//.test(u) && u.endsWith(A.ANCIENNE.id) && (!o || !o.method || o.method === 'GET')) { const r = await vraie(u, o), j = JSON.parse(await r.text()); return new Response(JSON.stringify(forme(j)), { status: 200, headers: { 'content-type': 'application/json' } }); } return vraie(u, o); };
+      const y = await A.regulariser({ stripe: asso, stripe2: S9b, clientStripe: 'cus', C, mode: 'brouillon', cle: CLE, f: f2, maintenant: H('2026-12-02', '12:00') });
+      ok(y.ok && y.etat === 'faite', 'avoir reconnu même avec ' + nom, y);
+    }
     // moins prélevé que dû : rien
     const S8 = fauxStripe({ factures: nouv() }), C8 = { ...C, ligneVirement: p => ({ ...C.ligneVirement(p), commission: C.ligneVirement(p).commission + 500 }) };
     x = await A.regulariser({ stripe: asso, stripe2: S8, clientStripe: 'cus', C: C8, mode: 'brouillon', cle: CLE, f: fauxAbby().f, maintenant: H('2026-12-02', '10:00') });

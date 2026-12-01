@@ -266,8 +266,11 @@ async function regulariser({ stripe, stripe2, clientStripe, recus = {}, C = requ
   const sur = L.slice().sort((a, b) => b.montant - a.montant)[0];   // remboursé sur le plus gros paiement
   if (trop > sur.montant) return { ok: false, fait: false, raison: 'trop-perçu (' + eur(trop) + ') plus grand que le plus gros paiement : à faire à la main' };
   const a = client(cle, f);
-  const ancienne = await a.appel('GET', '/v2/billing/invoice/' + ANCIENNE.id);
-  const avoirFait = !!(ancienne && (ancienne.isCanceled || (ancienne.assets || []).length));
+  const brute = await a.appel('GET', '/v2/billing/invoice/' + ANCIENNE.id);
+  const ancienne = brute && !brute.id && brute.data && typeof brute.data === 'object' ? brute.data : brute;   // réponse parfois emballée dans « data »
+  // annulée par avoir : plusieurs signes possibles selon la réponse d'Abby (vu le 1er déc 2026 : l'avoir AV-2026-0004 existait mais n'était pas reconnu)
+  const avoirFait = !!(ancienne && (ancienne.isCanceled === true || ancienne.canceledAt || Number(ancienne.cancelledAmountWithTax) > 0 || ancienne.state === 'canceled' || ancienne.state === 'cancelled' || (ancienne.assets || []).length));
+  if (!avoirFait) console.log('[abby] FAC-2026-0026 lue sans avoir : ' + JSON.stringify({ cles: Object.keys(brute || {}).slice(0, 40), etat: ancienne && ancienne.state, annulee: ancienne && ancienne.isCanceled, avoirs: ancienne && (ancienne.assets || []).length }));
   let rembourse = trop ? { montant: trop, sur: sur.id } : null;
   if (!avoirFait) {   // étape 1 : aperçu (brouillon Abby), rien d'autre
     const c = contenu(NOVEMBRE, L, rembourse);
