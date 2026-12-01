@@ -30,7 +30,12 @@ h1{font-family:'EmouFr','EmouHe','Inter',serif;font-weight:700;font-size:clamp(2
 .joindre{position:relative}
 .hd-act{display:flex;align-items:center;gap:16px}
 .retour{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 10px;border-radius:99px;border:1px solid rgba(255,255,255,.55);background:rgba(10,40,45,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff!important;text-decoration:none;font:600 12px/1 'EmouFr','EmouHe','Inter',serif;letter-spacing:.05em;transition:background .15s,border-color .15s}
-.retour{white-space:nowrap;margin:0 auto}   /* au milieu, entre le logo et le bouton téléphone */.retour .ct-t{display:none}
+.centre{margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:9px;position:relative}
+.retour{white-space:nowrap}
+.partage-page{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 13px;border-radius:99px;border:1px solid rgba(243,224,143,.75);background:rgba(10,40,45,.22);color:#f3e08f;font:700 10.5px/1 'EmouFr','EmouHe','Inter',serif;letter-spacing:.06em;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:background .15s,border-color .15s}
+.partage-page:hover{background:rgba(243,224,143,.14);border-color:#f3e08f}
+.partage-page:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.feuille.bas{top:calc(100% + 8px);bottom:auto;left:50%;transform:translateX(-50%)}   /* au milieu, entre le logo et le bouton téléphone */.retour .ct-t{display:none}
 .retour:hover{background:rgba(255,255,255,.14);border-color:#fff}
 .retour:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .tel{position:relative;display:block;width:36px;height:36px;padding:0;border-radius:50%;background:linear-gradient(180deg,#fff6cf 0%,#f7df8e 16%,#ecc965 38%,#d4a540 62%,#b98a2a 82%,#d9b55a 100%);border:1px solid #b8892c;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -2px 5px rgba(110,70,10,.32),0 3px 10px rgba(0,0,0,.28);color:#2b1d04;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s}
@@ -117,7 +122,8 @@ html body{padding-bottom:0!important}html body footer.pied{padding-bottom:44px!i
 <link rel="stylesheet" href="/ecriture.css?v=21">
 </head>
 <body><header><div class="hd"><a class="marque" href="/" aria-label="Émounatéha — accueil du site"><img src="/logo-complet-pied-web.webp?v=1" alt="Émounatéha — אמונתך" width="58" height="88"></a>
-  <a class="retour" href="/"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg><span class="lg-t">Retour au site</span><span class="ct-t">Le site</span></a>
+  <div class="centre"><a class="retour" href="/"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg><span class="lg-t">Retour au site</span><span class="ct-t">Le site</span></a>
+    <button type="button" class="partage-page" data-lien="https://www.emounateha.fr/cagnottes/" data-titre="Les cagnottes d'Émounatéha" data-texte="Les cagnottes d'Émounatéha : chaque cagnotte aide une personne ou une famille. Choisissez celle que vous voulez soutenir"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></g></svg>Partager la page</button></div>
   <div class="joindre"><button type="button" class="tel" id="tel" aria-haspopup="true" aria-expanded="false" aria-label="Nous joindre : WhatsApp, appel ou message"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg><span>Nous joindre</span></button>
     <div class="menu" id="telmenu" hidden><a href="https://wa.me/33669670770" target="_blank" rel="noopener">WhatsApp</a><a href="tel:+33669670770">Appeler</a><a href="sms:+33669670770">Message</a></div></div></div></header>
 <main>
@@ -189,11 +195,11 @@ html body{padding-bottom:0!important}html body footer.pied{padding-bottom:44px!i
   var feuille = null;
   function fermer() { if (feuille) { feuille.remove(); feuille = null; } }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('.partager');
+    var b = e.target.closest('.partager, .partage-page');
     if (b) {
-      var lien = b.getAttribute('data-lien'), titre = b.getAttribute('data-titre'), txt = titre + ' — participez à cette cagnotte d\'Émounatéha : ' + lien;
-      if (navigator.share) { navigator.share({ title: titre, text: titre + ' — participez à cette cagnotte d\'Émounatéha', url: lien }).catch(function () {}); return; }
-      fermer(); feuille = document.createElement('div'); feuille.className = 'feuille'; feuille.setAttribute('role', 'dialog'); feuille.setAttribute('aria-label', 'Partager la cagnotte');
+      var page = b.classList.contains('partage-page'), lien = b.getAttribute('data-lien'), titre = b.getAttribute('data-titre'), dit = page ? b.getAttribute('data-texte') : titre + ' — participez à cette cagnotte d\'Émounatéha', txt = dit + ' : ' + lien;
+      if (navigator.share) { navigator.share({ title: titre, text: dit, url: lien }).catch(function () {}); return; }
+      fermer(); feuille = document.createElement('div'); feuille.className = 'feuille' + (page ? ' bas' : ''); feuille.setAttribute('role', 'dialog'); feuille.setAttribute('aria-label', 'Partager la cagnotte');
       feuille.innerHTML = '<a href="https://wa.me/?text=' + encodeURIComponent(txt) + '" target="_blank" rel="noopener">WhatsApp</a><a href="sms:?&body=' + encodeURIComponent(txt) + '">SMS</a><button type="button" class="cp">Copier le lien</button>';
       b.parentNode.appendChild(feuille);
       feuille.querySelector('.cp').onclick = function (ev) { ev.stopPropagation(); (navigator.clipboard ? navigator.clipboard.writeText(lien) : Promise.reject()).then(function () { ev.target.textContent = 'Lien copié ✓'; }, function () { prompt('Lien de la cagnotte :', lien); }); };
