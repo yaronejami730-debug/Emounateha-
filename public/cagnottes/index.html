@@ -5,7 +5,8 @@
 <meta name="description" content="Les cagnottes ouvertes d'Émounatéha : chaque cagnotte aide une personne ou une famille. Choisissez celle que vous voulez soutenir.">
 <link rel="icon" href="/logo-icone.png?v=1">
 <style>*{box-sizing:border-box;margin:0}body{font-family:Inter,system-ui,sans-serif;color:#14272a;background:#f5f8f8;line-height:1.6}
-header{background:#1f6a72 url(/header.jpg) center/cover;padding:16px 22px}header a{color:#fff;text-decoration:none;display:inline-flex;gap:12px;align-items:center;font-weight:600;min-height:44px}
+header{background:#1f6a72 url(/header.jpg) center/cover;padding:16px 22px}header{position:relative}.joindre.sous-bsd{position:absolute;z-index:61}.joindre.sous-bsd .menu{right:0;left:auto}
+header a{color:#fff;text-decoration:none;display:inline-flex;gap:12px;align-items:center;font-weight:600;min-height:44px}
 header .marque{gap:12px}
 header .marque{margin-left:10px}
 header .marque img{width:58px;height:auto;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.25))}
@@ -151,6 +152,18 @@ html body{padding-bottom:0!important}html body footer.pied{padding-bottom:44px!i
    (ordre fait par le serveur) : le texte de chaque cagnotte, « Participer » (sa page de don) et « Partager ». Sous les cagnottes : nos missions. */
 (function () {
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  // bouton téléphone juste sous « ב״ה » (posé par bsd.js), centré dessous
+  (function () {
+    var place = function () {
+      var b = document.querySelector('.bsd-haut'), j = document.querySelector('.joindre'), h = document.querySelector('header');
+      if (!b || !j || !h) return false;
+      var rb = b.getBoundingClientRect(), rh = h.getBoundingClientRect();
+      j.classList.add('sous-bsd'); j.style.left = Math.round(rb.left + rb.width / 2 - rh.left - j.offsetWidth / 2) + 'px'; j.style.top = Math.round(rb.bottom - rh.top + 8) + 'px';
+      return true;
+    };
+    var n = 0, t = setInterval(function () { if (place() || ++n > 40) clearInterval(t); }, 100);
+    addEventListener('load', place); addEventListener('resize', place); if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+  })();
   var g = document.getElementById('grille');
   // résumé de la cagnotte sur la carte (le texte entier est sur sa page) : environ 4 lignes, coupé sur un mot
   var resume = function (t) { t = String(t || '').replace(/\s+/g, ' ').trim(); if (t.length <= 190) return t; t = t.slice(0, 190); return t.slice(0, Math.max(t.lastIndexOf(' '), 140)).replace(/[\s,;:.!–-]+$/, '') + '…'; };
