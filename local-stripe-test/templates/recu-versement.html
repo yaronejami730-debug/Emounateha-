@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Cousine:wght@700&display=block">
+<meta charset="utf-8" />
+<title>Reçu de versement {{numero}}</title>
+<!-- Reçu de versement d'une aide à un bénéficiaire de cagnotte (Yarone, 1er déc 2026). Ce n'est PAS un reçu fiscal : il prouve que
+     l'association a versé l'aide et que le bénéficiaire l'a reçue. Reconstruit à la demande, jamais stocké. -->
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fff; color-scheme: light; }
+  body { font-family: Arimo, Arial, 'Helvetica Neue', Helvetica, sans-serif; color: #111; font-size: 11.5px; line-height: 1.4; zoom: 0.8; width: 262.5mm; padding: 20mm 20mm 10mm; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 3px solid #1f6a72; }
+  .top .logo img { height: 34mm; width: auto; display: block; }
+  .top .titre { flex: 1; padding: 0 16px; }
+  .top .titre h1 { margin: 0; font-size: 20px; color: #1f6a72; }
+  .top .titre small { display: block; margin-top: 6px; font-size: 11px; color: #555; font-weight: 700; letter-spacing: .3px; }
+  .top .num { width: 66mm; text-align: right; }
+  .top .num .l { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #555; font-weight: 700; }
+  .top .num .n { margin-top: 6px; font-family: Cousine, 'Courier New', Courier, monospace; font-weight: 700; font-size: 17px; color: #b8912f; }
+  .top .num .d { margin-top: 4px; font-size: 11px; color: #333; }
+  .cols { display: flex; gap: 10px; margin: 14px 0 10px; }
+  .cols .box { flex: 1; margin: 0; }
+  .box { border: 1px solid #bdbdbd; border-radius: 4px; margin-bottom: 9px; overflow: hidden; page-break-inside: avoid; }
+  .box h2 { margin: 0; background: #1f6a72; color: #fff; font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; padding: 7px 11px; font-weight: 700; }
+  .box .in { padding: 8px 11px 9px; }
+  .row { display: flex; margin: 5px 0; align-items: baseline; }
+  .row .k { width: 44mm; flex: none; text-transform: uppercase; letter-spacing: .7px; font-size: 10px; color: #555; font-weight: 700; }
+  .row .v { font-weight: 700; font-size: 11.5px; }
+  .montant { text-align: center; padding: 12px 0 6px; }
+  .montant b { display: block; font-size: 30px; color: #1f6a72; }
+  .montant span { font-size: 12px; color: #333; }
+  .nature { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 4px 0; }
+  .nature span { font-size: 12px; }
+  .nature i { display: inline-block; width: 12px; height: 12px; border: 1.5px solid #111; margin-right: 6px; vertical-align: -2px; text-align: center; font-style: normal; font-weight: 700; line-height: 10px; font-size: 11px; }
+  .att { border-left: 4px solid #b8912f; background: #fbf8ef; padding: 10px 12px; margin: 10px 0; font-size: 11.5px; line-height: 1.55; }
+  .sig { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; }
+  .sig > div { flex: 1; border: 1px dashed #bdbdbd; border-radius: 4px; padding: 8px 10px; min-height: 30mm; font-size: 10.5px; }
+  .sig b { display: block; text-transform: uppercase; letter-spacing: .7px; font-size: 10px; color: #555; margin-bottom: 6px; }
+  .sig img { max-height: 20mm; max-width: 55mm; display: block; margin-top: 4px; }
+  .legal { margin-top: 12px; font-size: 9.5px; color: #444; line-height: 1.5; }
+  .pied { margin-top: 12px; padding-top: 8px; border-top: 1px solid #bdbdbd; font-size: 9.5px; color: #555; text-align: center; }
+  .test { position: fixed; top: 6mm; left: 0; right: 0; text-align: center; color: #b3261e; font-weight: 700; font-size: 13px; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div class="test" style="{{testDisplay}}">DOCUMENT D'ESSAI — SANS VALEUR</div>
+<div class="top">
+  <div class="logo"><img src="{{assoLogo}}" alt="Émounatéha" /></div>
+  <div class="titre"><h1>Reçu de versement d'une aide</h1><small>Document remis au bénéficiaire — ce n'est pas un reçu fiscal</small></div>
+  <div class="num"><div class="l">Référence du versement</div><div class="n">{{numero}}</div><div class="d">Émis le {{dateEmission}}</div></div>
+</div>
+<div class="cols">
+  <div class="box"><h2>Association qui verse l'aide</h2><div class="in">
+    <div class="row"><div class="k">Nom</div><div class="v">{{assoNom}}</div></div>
+    <div class="row"><div class="k">Forme</div><div class="v">{{assoForme}}</div></div>
+    <div class="row"><div class="k">Adresse</div><div class="v">{{assoAdresse}}</div></div>
+    <div class="row"><div class="k">SIRET / RNA</div><div class="v">{{assoSiret}} / {{assoRna}}</div></div>
+    <div class="row"><div class="k">Contact</div><div class="v">{{assoContact}}</div></div>
+  </div></div>
+  <div class="box"><h2>Bénéficiaire</h2><div class="in">
+    <div class="row"><div class="k">Nom, prénom</div><div class="v">{{benefNom}}</div></div>
+    <div class="row"><div class="k">Adresse</div><div class="v">{{benefAdresse}}</div></div>
+    <div class="row"><div class="k">Téléphone</div><div class="v">{{benefTel}}</div></div>
+    <div class="row"><div class="k">E-mail</div><div class="v">{{benefEmail}}</div></div>
+  </div></div>
+</div>
+<div class="box"><h2>Aide versée</h2><div class="in">
+  <div class="montant"><b>{{montantFigures}} €</b><span>{{montantLettres}}</span></div>
+  <div class="row"><div class="k">Nature de l'aide</div><div class="v"><div class="nature">{{natureCases}}</div></div></div>
+  <div class="row"><div class="k">Précision</div><div class="v">{{naturePrecision}}</div></div>
+  <div class="row"><div class="k">Cagnotte</div><div class="v">{{cagnotte}}</div></div>
+  <div class="row"><div class="k">Date du versement</div><div class="v">{{dateVersement}}</div></div>
+  <div class="row"><div class="k">Mode de versement</div><div class="v">{{mode}}</div></div>
+  <div class="row"><div class="k">Libellé du virement</div><div class="v">{{numero}}</div></div>
+</div></div>
+<div class="att">{{assoNom}} atteste avoir versé au bénéficiaire désigné ci-dessus la somme de <b>{{montantFigures}} €</b> ({{montantLettres}}) le {{dateVersement}},
+au titre d'une aide <b>{{natureTexte}}</b>, à titre gratuit et sans contrepartie, dans le cadre de son objet social : {{assoObjet}}.
+Cette aide est financée par les dons reçus sur la cagnotte « {{cagnotte}} ».</div>
+<div class="sig">
+  <div><b>Pour l'association</b>{{assoSignataire}}{{blocSignature}}</div>
+  <div><b>Le bénéficiaire</b>Reçu le montant ci-dessus.<br>Date et signature :</div>
+</div>
+<div class="legal">Ce reçu n'est pas un reçu fiscal et n'ouvre droit à aucune réduction d'impôt. Il atteste le versement d'une aide par l'association et sa réception par le bénéficiaire.
+Il est conservé {{conservation}} par l'association, avec les pièces justifiant l'aide. Les informations personnelles ci-dessus servent uniquement à la gestion de l'aide (droit d'accès et de rectification : {{assoEmail}}).</div>
+<div class="pied">{{assoNom}} — {{assoAdresse}} — {{assoContact}}</div>
+</body>
+</html>
