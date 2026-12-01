@@ -73,7 +73,7 @@ const hook = (type, id) => { const payload = JSON.stringify({ id: 'evt_essai_' +
   const mailDe = x => { const f = x && x.file ? path.join(dir, 'recus', path.basename(x.file).replace(/\.pdf$/, '.eml')) : ''; if (!f || !fs.existsSync(f)) return ''; const b = vault.readFile(f).toString('utf8');
     const m = b.match(/Content-Type: text\/plain[^\n]*\n(?:[^\n]+\n)*?Content-Transfer-Encoding: (\S+)\r?\n(?:[^\n]+\n)*?\r?\n([\s\S]*?)\r?\n--/i); if (!m) return '';
     return /base64/i.test(m[1]) ? Buffer.from(m[2].replace(/\s/g, ''), 'base64').toString('utf8') : Buffer.from(m[2].replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (q, h) => String.fromCharCode(parseInt(h, 16))), 'latin1').toString('utf8'); };
-  for (const [cas, corps, averti] of [['donateur français (69003 Lyon)', { email: 'noa.mensuel@exemple.com', prenom: 'Noa', nom: 'Mensuel' }, false], ['donateur hors de France (NW1 6XE London)', { email: 'mary.mensuel@exemple.com', prenom: 'Mary', nom: 'Jones', cp: 'NW1 6XE', ville: 'London' }, true]]) {
+  for (const [cas, corps, averti] of [['donateur français (69003 Lyon)', { email: 'noa.mensuel@exemple.com', prenom: 'Noa', nom: 'Mensuel' }, false], ['donateur hors de France (NW1 6XE London)', { email: 'mary.mensuel@exemple.com', prenom: 'Mary', nom: 'Jones', cp: 'NW1 6XE', ville: 'London', enFrance: 'non' }, true]]) {   // règle du 1er déc 2026 : hors de France = attestation de paiement à CHAQUE mensualité
     const m = await call('POST', '/api/intent', { ...P, ...corps, frequence: 'mensuel', montant: '26' });
     await stripe.paymentIntents.confirm(m.j.id, { payment_method: 'pm_card_visa', return_url: B + '/' }); const f1 = await call('POST', '/api/finalize', { id: m.j.id });
     const inv = (await stripe.paymentIntents.retrieve(m.j.id, { expand: ['invoice'] })).invoice;
@@ -81,7 +81,7 @@ const hook = (type, id) => { const payload = JSON.stringify({ id: 'evt_essai_' +
     const w2 = await cycle(inv), rec2 = lire().receipts[inv.id];
     ok(f1.j && f1.j.numero && w2.status === 200 && rec2 && rec2.numero && rec2.numero !== f1.j.numero && rec2.mensuel === true && rec2.montant === 2600 && /échéance n°/.test(rec2.mode), cas + ' : le prélèvement suivant crée son propre reçu (' + (rec2 && rec2.numero) + ', après ' + (f1.j && f1.j.numero) + ')', [w2.status, rec2 && { n: rec2.numero, mode: rec2.mode }]);
     const txt = mailDe(rec2);
-    ok(txt.length > 100 && /peut ne pas être valable/.test(txt) === averti, cas + ' : mail de cette mensualité ' + (averti ? 'AVEC' : 'SANS') + ' l\'avertissement « hors de France »', txt.slice(0, 200));
+    ok(txt.length > 100 && /attestation de paiement/i.test(txt) === averti && /^(TEST-)?ATT\d{4}\//.test(rec2 && rec2.numero || '') === averti && (!averti || !/reçu fiscal/i.test(txt)), cas + ' : cette mensualité donne ' + (averti ? 'une ATTESTATION de paiement (jamais « reçu fiscal »)' : 'un reçu fiscal'), [rec2 && rec2.numero, txt.slice(0, 200)]);
     const w3 = await cycle(inv); ok(w3.status === 200 && lire().receipts[inv.id].numero === (rec2 && rec2.numero), cas + ' : le même événement reçu deux fois ne crée pas de second reçu');
   }
 
