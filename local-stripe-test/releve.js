@@ -144,17 +144,34 @@ function listeBesoins(groupes, libTotal, cols) {
 // besoins d'avant la nouvelle règle dans le même virement : colonnes sans pourcentage fixe
 const fraisB = () => 'Prestataire', revB = M => 'À reverser (' + pc(100 - M.tauxBesoin - M.partAsso) + ' du don)';
 const libFrais = M => 'Frais du prestataire (' + pc(M.taux) + (M.besoins.length ? ' ; cagnottes : moitié du reste' : '') + ')';
+// Ce que l'association garde = virement − commission (par carte) − ce qu'elle doit reverser aux personnes aidées des cagnottes
+const garde = M => M.virement.montant - M.totaux.com - M.totaux.reverser;
+// Récapitulatif en trois blocs (Yarone, 3 déc 2026 : « sépare les dons généraux des dons de cagnotte, il ne comprend pas ») :
+// ① dons généraux, ② cagnottes, ③ le virement et ce que l'association garde. Chaque bloc se lit de haut en bas, sans rien mélanger.
 function recap(M) {
-  const T = M.totaux, R = [['Dons reçus (brut, ' + nbP(T.paiements) + ')', eur(T.dons)]];
-  if (T.retours) R.push(['Remboursements et litiges', signe(T.retours)]);
-  R.push(['− Frais Stripe', moins(T.frais)]);
-  if (T.autres) R.push(['Autres mouvements Stripe', signe(T.autres)]);
-  if (T.ecart) R.push(['Écart : solde reporté ou mouvement non rattaché (voir ci-dessous)', signe(T.ecart)]);
-  R.push(['= Virement reçu à la banque', eur(M.virement.montant), 1], ['− ' + libFrais(M) + ', prélevés à part, par carte', moins(T.com)]);
-  const ligne = x => `<tr><td style="padding:9px 16px 0;font-size:14px${x[2] ? ';font-weight:bold' : ''}">${esc(x[0])}</td><td style="padding:9px 16px 0;text-align:right;font-size:14px;white-space:nowrap${x[2] ? ';font-weight:bold' : ''}">${esc(x[1])}</td></tr>`;
-  return `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:24px 0 0;background:${FOND};border-radius:10px;page-break-inside:avoid">${R.map(ligne).join('')}` +
-    `<tr><td style="padding:12px 16px;font-weight:bold;font-size:16px;border-top:2px solid ${TEAL}">= Net pour l'association</td><td style="padding:12px 16px;text-align:right;font-weight:bold;font-size:20px;color:${TEAL};border-top:2px solid ${TEAL};white-space:nowrap">${eur(M.virement.montant - T.com)}</td></tr>` +
-    `<tr><td colspan="2" style="padding:0 16px 12px;font-size:12.5px;color:${GRIS}">dont dons généraux ${signe(S(M.general.flatMap(g => g.L), 'net'))} · dont à reverser aux besoins ${signe(T.reverser)} (${pc(100 - M.tauxBesoin - M.partAsso)} des dons) et part de l'association sur les besoins ${signe(T.asso)}${M.autres.length ? ' · autres mouvements ' + signe(S(M.autres.flatMap(g => g.L), 'net')) : ''}${T.ecart ? ' · écart ' + signe(T.ecart) : ''}</td></tr></table>`;
+  const T = M.totaux, gen = M.general.flatMap(g => g.L), bes = M.besoins.flatMap(g => g.L), aut = M.autres.flatMap(g => g.L);
+  const nb = L => L.filter(l => l.genre === 'Don').length, retours = L => L.some(l => l.genre !== 'Don');
+  const ligne = (lib, val, gras, note) => `<tr><td style="padding:8px 16px 0;font-size:14px;line-height:1.35${gras ? ';font-weight:bold' : ''}">${esc(lib)}${note ? `<br><span style="font-size:11.5px;color:${GRIS};font-weight:normal">${esc(note)}</span>` : ''}</td><td style="padding:8px 16px 0;text-align:right;font-size:14px;white-space:nowrap;vertical-align:top${gras ? ';font-weight:bold' : ''}">${esc(val)}</td></tr>`;
+  const fin = (lib, val) => `<tr><td style="padding:10px 16px 12px;font-weight:bold;font-size:15px;border-top:2px solid ${TEAL}">${esc(lib)}</td><td style="padding:10px 16px 12px;text-align:right;font-weight:bold;font-size:17px;color:${TEAL};border-top:2px solid ${TEAL};white-space:nowrap">${esc(val)}</td></tr>`;
+  const bloc = (t, corps) => `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:16px 0 0;background:${FOND};border-radius:10px;page-break-inside:avoid"><tr><td colspan="2" style="padding:12px 16px 2px;font-size:15px;font-weight:bold;color:${TEAL}">${esc(t)}</td></tr>${corps}</table>`;
+  let n = 0, h = `<p style="margin:24px 0 0;font-size:16px;font-weight:bold;color:#14272a">En résumé : d'où vient l'argent, où il va</p>`;
+  if (gen.length) h += bloc(`${++n}. Dons généraux (${nbP(nb(gen))})`,
+    ligne('Dons reçus', signe(S(gen, 'brut')), 0, retours(gen) ? 'remboursements déduits' : '') + ligne('− Frais Stripe', moins(S(gen, 'frais'))) +
+    ligne('= Arrivé à la banque', eur(S(gen, 'netStripe')), 1) + ligne('− Commission du prestataire (' + pc(M.taux) + ')', moins(S(gen, 'com')), 0, 'prélevée à part, sur la carte de l\'association') +
+    fin('= Pour l\'association', signe(S(gen, 'net'))));
+  if (bes.length) h += bloc(`${++n}. Cagnottes « Besoins » (${nbP(nb(bes))})`,
+    ligne('Dons reçus', signe(S(bes, 'brut')), 0, retours(bes) ? 'remboursements déduits' : '') + ligne('− Frais Stripe', moins(S(bes, 'frais'))) +
+    ligne('= Arrivé à la banque', eur(S(bes, 'netStripe')), 1) +
+    ligne('− À reverser aux personnes aidées (' + pc(100 - M.tauxBesoin - M.partAsso) + ' des dons)', moins(S(bes, 'reverser')), 0, 'l\'association leur fait le virement') +
+    ligne('− Part du prestataire', moins(S(bes, 'com')), 0, 'la moitié de ce qui reste, prélevée à part, sur la carte de l\'association') +
+    fin('= Pour l\'association (l\'autre moitié)', signe(S(bes, 'netStripe') - S(bes, 'reverser') - S(bes, 'com'))));
+  const arr = [gen.length ? ['dons généraux', S(gen, 'netStripe')] : null, bes.length ? ['cagnottes', S(bes, 'netStripe')] : null, aut.length ? ['autres mouvements Stripe', S(aut, 'netStripe')] : null, T.ecart ? ['Écart non rattaché, à vérifier', T.ecart] : null].filter(Boolean);
+  h += bloc(`${++n}. Le virement`,
+    ligne('Virement reçu à la banque', eur(M.virement.montant), 1, arr.length > 1 ? arr.map(([l, v]) => l + ' ' + signe(v)).join(' + ') : '') +
+    (T.reverser ? ligne('− À reverser aux personnes aidées des cagnottes', moins(T.reverser)) : '') +
+    ligne('− Commission du prestataire', moins(T.com), 0, 'prélevée à part, sur la carte' + (gen.length && bes.length ? ` : ${signe(S(gen, 'com'))} sur les dons généraux + ${signe(S(bes, 'com'))} sur les cagnottes` : '')) +
+    fin('= Net pour l\'association (ce qu\'elle garde)', signe(garde(M))));
+  return h;
 }
 const alerteEcart = M => M.totaux.ecart ? `<p style="margin:16px 0 0;padding:10px 12px;background:#fdecec;border:1px solid #f5b5b5;border-radius:8px;font-size:13px;line-height:1.5;color:#991b1b"><b>Attention :</b> la somme des paiements listés (${signe(M.totaux.sommeStripe)}) ne fait pas exactement le montant viré (${eur(M.virement.montant)}) : écart de ${signe(M.totaux.ecart)}. C'est en général un solde reporté d'un virement précédent ; à vérifier dans Stripe avec la référence ${esc(M.virement.id)}.</p>` : '';
 
@@ -162,8 +179,8 @@ function resumeCorps(M, { pourPdf = false, avert = '' } = {}) {
   const T = M.totaux, gen = M.general.flatMap(g => g.L), bes = M.besoins.flatMap(g => g.L);
   let n = 0;
   return G.bandeau({ titre: 'Relevé de virement', sous: 'Virement du ' + M.virement.dateLongue, pourPdf }) + G.avertissement(avert) +
-    G.montant({ etiquette: 'Net pour l\'association', valeur: eur(M.virement.montant - T.com), etat: 'Virement de ' + eur(M.virement.montant) + ' · arrivée le ' + M.virement.dateLongue }) +
-    G.reperes([{ l: 'Brut', v: eur(T.dons), sous: nbP(T.paiements) }, { l: 'Dons généraux', v: signe(S(gen, 'net')), sous: 'net' }, { l: 'Besoins', v: signe(S(bes, 'reverser')), sous: M.besoins.length ? M.besoins.length + ' cagnotte' + (M.besoins.length > 1 ? 's' : '') + ', à reverser' : 'aucune cagnotte' }]) +
+    G.montant({ etiquette: 'Net pour l\'association (ce qu\'elle garde)', valeur: signe(garde(M)), etat: 'Virement de ' + eur(M.virement.montant) + ' · arrivée le ' + M.virement.dateLongue }) +
+    G.reperes([{ l: 'Virement reçu', v: eur(M.virement.montant), sous: nbP(T.paiements) }, { l: 'À reverser', v: signe(T.reverser), sous: M.besoins.length ? 'aux personnes aidées (' + M.besoins.length + ' cagnotte' + (M.besoins.length > 1 ? 's' : '') + ')' : 'aucune cagnotte' }, { l: 'Commission', v: signe(T.com), sous: 'prélevée par carte' }]) +
     (M.general.length ? titre(++n, 'Dons généraux', '(par type de don)') + tableauResume(M.general, 'Total dons généraux', M) : '') +
     (M.besoins.length ? titre(++n, 'Besoins', '(cagnottes personnelles)') + tableauResume(M.besoins, 'Total besoins', M, true) : '') +
     (M.autres.length ? titre(++n, 'Autres mouvements Stripe', '(ni dons ni cagnottes)') + tableauResume(M.autres, 'Total autres mouvements', M) : '') +
@@ -195,12 +212,12 @@ function detailCorps(M, { avert = '' } = {}) {
 function resumeTexte(M, avert = '') {
   const T = M.totaux, lig = g => `  ${g.type} (${nbP(g.paiements)}) : ${signe(S(g.L, 'brut'))} brut ${moins(S(g.L, 'frais'))} frais Stripe ${moins(S(g.L, 'com'))} frais ${pc(M.taux)} = ${signe(S(g.L, 'net'))} net`;
   const ligB = g => `  ${g.type} (${nbP(g.paiements)}) : ${signe(S(g.L, 'brut'))} brut ${moins(S(g.L, 'frais'))} frais Stripe ${moins(S(g.L, 'com'))} prestataire ${moins(S(g.L, 'asso'))} association = ${signe(S(g.L, 'reverser'))} à reverser`;
-  return [avert || null, `Virement de ${eur(M.virement.montant)}, arrivée le ${M.virement.dateLongue} (réf. ${M.virement.id}).`, `Net pour l'association : ${eur(M.virement.montant - T.com)}.`, '',
+  return [avert || null, `Virement de ${eur(M.virement.montant)}, arrivée le ${M.virement.dateLongue} (réf. ${M.virement.id}).`, `Net pour l'association (ce qu'elle garde) : ${signe(garde(M))}.`, '',
     ...(M.general.length ? ['DONS GÉNÉRAUX (par type de don)', ...M.general.map(lig), ''] : []),
     ...(M.besoins.length ? ['BESOINS (cagnottes personnelles) : ' + pc(100 - M.tauxBesoin - M.partAsso) + ' du don à la personne, le reste après frais Stripe moitié prestataire, moitié association', ...M.besoins.map(ligB), ''] : []),
     ...(M.autres.length ? ['AUTRES MOUVEMENTS STRIPE', ...M.autres.map(lig), ''] : []),
     `Dons reçus : ${eur(T.dons)}${T.retours ? ' ; remboursements et litiges : ' + signe(T.retours) : ''} ; frais Stripe : ${moins(T.frais)}${T.autres ? ' ; autres mouvements : ' + signe(T.autres) : ''}${T.ecart ? ' ; ÉCART NON RATTACHÉ : ' + signe(T.ecart) : ''}`,
-    `= Virement reçu à la banque : ${eur(M.virement.montant)} ; ${libFrais(M).toLowerCase()} (à part, par carte) : ${moins(T.com)} ; = net : ${eur(M.virement.montant - T.com)}`, '',
+    `= Virement reçu à la banque : ${eur(M.virement.montant)}${T.reverser ? ' ; à reverser aux personnes aidées des cagnottes : ' + moins(T.reverser) : ''} ; commission du prestataire (à part, par carte) : ${moins(T.com)} ; = net pour l'association (ce qu'elle garde) : ${signe(garde(M))}`, '',
     'Pièces jointes : relevé résumé (PDF), relevé détaillé avec chaque paiement et son ID Stripe (PDF), tableur Excel.'].filter(x => x !== null).join('\n');
 }
 
@@ -227,8 +244,10 @@ function tableur(M, { avert = '' } = {}) {
   R.push([]);
   if (T.ecart) R.push(['', { v: 'Écart non rattaché (solde reporté ?) : à vérifier dans Stripe', s: 'alerte' }, '', '', '', '', { v: e(T.ecart), s: 'eur' }]);
   R.push(['', { v: 'Virement reçu à la banque', s: 'gras' }, '', '', '', '', { v: e(M.virement.montant), s: 'eurGras' }]);
+  const rv = R.length + 1;
+  R.push(['', 'À reverser aux personnes aidées des cagnottes', '', '', '', '', { f: `-I${rt}`, v: -e(T.reverser), s: 'eur' }]);
   R.push(['', libFrais(M) + ', prélevés à part, par carte', '', '', '', '', { f: `F${rt}`, v: -e(T.com), s: 'eur' }]);
-  R.push(['', { v: 'Net pour l\'association', s: 'gras' }, '', '', '', '', { f: `G${R.length - 1}+G${R.length}`, v: e(M.virement.montant - T.com), s: 'eurGras' }]);
+  R.push(['', { v: 'Net pour l\'association (ce qu\'elle garde)', s: 'gras' }, '', '', '', '', { f: `G${rv - 1}+G${rv}+G${rv + 1}`, v: e(garde(M)), s: 'eurGras' }]);
   // Détail
   const D = [['Catégorie', 'Type de don / cagnotte', 'Nature', 'Date', 'Heure', 'Prénom', 'Nom', 'E-mail', 'ID de paiement Stripe', 'N° de reçu', 'Brut', 'Frais Stripe', 'Frais prestataire', 'Net', 'Référence du mouvement Stripe', 'Moyen de paiement', 'Fréquence', 'Particulier / entreprise', 'Part association (besoins)', 'À reverser (besoins)'].map(v => ({ v, s: 'entete' }))];
   for (const [k, groupes] of [['general', M.general], ['besoin', M.besoins], ['autre', M.autres]]) for (const g of groupes) {
