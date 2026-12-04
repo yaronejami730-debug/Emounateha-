@@ -1,7 +1,13 @@
 /* Annonce Hanouka sur l'accueil (jusqu'au 7 déc. 2026) : fenêtre « flyer » une fois par visite + bandeau permanent. */
 (function(){
 var END=new Date('2026-12-07T23:59:59+01:00').getTime(),FIRST=new Date('2026-12-04T17:00:00+01:00').getTime();
-if(Date.now()>END)return;
+/* « Suivre la Hanou'car » (Yarone, 4 déc 2026) : le bandeau Hanouka mène au suivi en direct de la tournée, à la place de « Offrir un colis »,
+   à partir de la sortie de Chabbat le samedi 5 déc (17 h 48), puis chaque soir jusqu'au jeudi 10 déc, de 15 h à minuit, heure de Paris.
+   Jamais pendant Chabbat (vendredi soir, samedi). ?hanoucar=1 force l'affichage pour un aperçu. */
+var HC=(function(){if(/[?&]hanoucar=1/.test(location.search))return true;var o={};new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()).forEach(function(x){o[x.type]=x.value});
+  var j=o.year+'-'+o.month+'-'+o.day,m=(+o.hour%24)*60+(+o.minute);return (j==='2026-12-05'&&m>=17*60+48)||(j>='2026-12-06'&&j<='2026-12-10'&&m>=15*60)})();
+var FINI=Date.now()>END;
+if(FINI&&!HC)return;
 /* nombre de jours de calendrier (heure de Paris) jusqu'au 4 décembre : le même calcul que la page des colis et la page de don */
 var AUJ=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'}),d=Math.round((Date.parse('2026-12-04T12:00:00Z')-Date.parse(AUJ+'T12:00:00Z'))/86400000);if(d<=0&&Date.now()>FIRST)d=-1;
 var cnt=d>1?'dans <b>'+d+' jours</b>':d===1?'<b>demain soir</b>':d===0?'<b>ce soir</b>':'<b>c’est Hanouka</b>';
@@ -30,8 +36,8 @@ css.textContent=
 document.head.appendChild(css);
 var flame='<img class="m" src="/hanouka/hanoukia.png?v=1" alt="" width="22" height="22">';
 /* bandeau permanent */
-var b=document.createElement('a');b.id='hnband';b.href=LINK;
-b.innerHTML=flame+'<span class="t">Hanouka</span><span class="c">'+cnt+'</span><u>Offrir un colis</u>';
+var b=document.createElement('a');b.id='hnband';b.href=HC?'/tournee-de-hanouka/suivre':LINK;
+b.innerHTML=HC?flame+'<span class="t">Hanouka</span><u>Suivre la Hanou’car</u>':flame+'<span class="t">Hanouka</span><span class="c">'+cnt+'</span><u>Offrir un colis</u>';
 function mountBand(){document.body.insertBefore(b,document.body.firstChild);
   /* bandeau toujours visible : la barre de menu se cale juste en dessous */
   function fit(){if(window.clFit)return window.clFit();var n=document.querySelector('.sec-nav');if(n&&n.style)n.style.top=Math.max(0,b.getBoundingClientRect().height-1)+'px'}   /* 1 px de recouvrement : pas de trait clair */
@@ -70,7 +76,7 @@ function film(){
   o.querySelector('.x').onclick=close;o.addEventListener('click',function(e){if(e.target===o)close()});document.addEventListener('keydown',k);
 }
 window.hnFilm=film;
-b.addEventListener('click',function(e){e.preventDefault();open()});
+if(!HC)b.addEventListener('click',function(e){e.preventDefault();open()});   /* Hanou'car : le bandeau ouvre le suivi, pas l'affiche */
 /* banderole Hanouka sous la citation du Rabbi */
 function mountBanner(){
   var r=document.querySelector('.hero .quote');if(!r||document.getElementById('hnbanner'))return;
@@ -81,6 +87,7 @@ function mountBanner(){
   a.innerHTML='<img src="/hanouka/banderole.jpg?v=6" alt="Hanouka 5787 — Offrez la lumière à une famille. Un colis alimentaire pour la fête. Pour 130 € · Émounatéha × AlloDons" width="1046" height="262" loading="eager">';
   a.addEventListener('click',function(e){if(e.metaKey||e.ctrlKey)return;e.preventDefault();film()});
   r.parentNode.insertBefore(a,r.nextSibling)}
+if(FINI)return;   /* après le 7 déc : seul le bandeau Hanou'car reste */
 if(document.readyState!=='loading')mountBanner();else document.addEventListener('DOMContentLoaded',mountBanner);
 /* ouverture automatique : UNE seule fois, au bout de ~20 s ; une fois ouverte (ou fermée par la croix) on ne la relance plus jamais */
 try{if(localStorage.getItem('hnseen'))return}catch(e){}
