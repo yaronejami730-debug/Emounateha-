@@ -949,7 +949,7 @@ body>header,body>section,body>footer,body>main,body>.parmailwrap{overflow-x:clip
          const sat=x&&x.day?x.day:dayOf(ha&&ha.date),fri=x&&x.day?(()=>{const q=new Date(x.day+'T12:00:00');q.setDate(q.getDate()-1);return q.getFullYear()+'-'+String(q.getMonth()+1).padStart(2,'0')+'-'+String(q.getDate()).padStart(2,'0')})():dayOf(ca&&ca.date);
          const dl=y=>new Date(y+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
          if(x&&x.day){d.cid=dl(fri);d.hod=dl(sat)}
-         return Promise.all([fri?t(fri,/Allumage|bougies/i):null,sat?t(sat,/Fin du Chabbat|Fin de (la )?f[êe]te/i):null]).then(([a,b])=>{if(a)d.ci=a;if(b)d.ho=b})})}).catch(()=>{}).then(()=>withPar(d)).then(()=>{fill(d);try{sessionStorage.setItem(k,JSON.stringify(d))}catch(e){}});
+         return Promise.all([fri?t(fri,/^(?!.*(?:Plag|au plus t[ôo]t)).*(?:Allumage|bougies)/i):null,sat?t(sat,/Fin du Chabbat|Fin de (la )?f[êe]te/i):null]).then(([a,b])=>{if(a)d.ci=a;if(b)d.ho=b})})}).catch(()=>{}).then(()=>withPar(d)).then(()=>{fill(d);try{sessionStorage.setItem(k,JSON.stringify(d))}catch(e){}});
    }).catch(()=>{
      /* Hebcal indisponible : le flux fr.chabad.org prend le relais (sans la parachat) */
      fetch('/chabad-lieux.json').then(r=>r.json()).then(L=>{const lieu=L[v[1]];if(!lieu)throw 0;
@@ -957,7 +957,7 @@ body>header,body>section,body>footer,body>main,body>.parmailwrap{overflow-x:clip
        const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
        const dj=d=>d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
        const t=(d,re)=>fetch('/api/zmanim?id='+lieu+'&date='+ymd(d)).then(r=>r.json()).then(z=>{const i=(z.items||[]).find(x=>re.test(x.label));return i?i.time.replace(/^0/,'').replace(':',' h '):'—'});
-       return Promise.all([t(fri,/Allumage|bougies/i),t(sat,/Fin du Chabbat|Fin de (la )?f[êe]te/i)]).then(([a,b])=>withPar({p:'—',ph:'',ci:a,cid:dj(fri),ho:b,hod:dj(sat),note:'Cliquez pour changer de ville · allumage '+v[2]+' min avant le coucher'}).then(fill))
+       return Promise.all([t(fri,/^(?!.*(?:Plag|au plus t[ôo]t)).*(?:Allumage|bougies)/i),t(sat,/Fin du Chabbat|Fin de (la )?f[êe]te/i)]).then(([a,b])=>withPar({p:'—',ph:'',ci:a,cid:dj(fri),ho:b,hod:dj(sat),note:'Cliquez pour changer de ville · allumage '+v[2]+' min avant le coucher'}).then(fill))
      }).catch(()=>withPar({p:'—',ph:'',ci:'—',cid:'',ho:'—',hod:'',note:''}).then(fill))});
  }
  sel.addEventListener('change',()=>{try{localStorage.setItem('parcity',sel.value)}catch(e){};load()});

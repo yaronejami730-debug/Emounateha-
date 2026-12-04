@@ -871,7 +871,7 @@ async function hebcalWeek(city, days = 8, shiftDays = 0) {
       if (wd !== 5 && wd !== 6) continue;
       try {
         const z = await chabadZmanim(lieu, day, city[2]);
-        const it = z.items.find(x => wd === 5 ? /Allumage|bougies/i.test(x.label) : /Fin du Chabbat|Fin de (la )?f[êe]te/i.test(x.label));
+        const it = z.items.find(x => wd === 5 ? /^(?!.*(?:Plag|au plus t[ôo]t)).*(?:Allumage|bougies)/i.test(x.label) : /Fin du Chabbat|Fin de (la )?f[êe]te/i.test(x.label));
         if (it) j.items.push({ category: wd === 5 ? 'candles' : 'havdalah', date: day + 'T' + it.time + ':00' });
       } catch (e) { /* jour ignoré */ }
     }
@@ -914,7 +914,7 @@ async function hebcalWeek(city, days = 8, shiftDays = 0) {
       if (e.kind !== 'candles' && e.kind !== 'havdalah') continue;
       try {
         const z = await chabadZmanim(lieu, e.day, city[2]);
-        const it = z.items.find(x => e.kind === 'candles' ? /Allumage|bougies/i.test(x.label) : /Fin du Chabbat|Fin de (la )?f[êe]te|Sortie|Havdala/i.test(x.label));
+        const it = z.items.find(x => e.kind === 'candles' ? /^(?!.*(?:Plag|au plus t[ôo]t)).*(?:Allumage|bougies)/i.test(x.label) : /Fin du Chabbat|Fin de (la )?f[êe]te|Sortie|Havdala/i.test(x.label));
         if (it && /^\d{1,2}:\d{2}$/.test(it.time)) e.txt = it.time;
       } catch (err) { /* repli : horaire Hebcal */ }
     }

@@ -824,7 +824,7 @@ document.getElementById('y').textContent=new Date().getFullYear();
     hebRange(day0,day0).then(t=>{document.getElementById('hrange2').textContent=t;document.getElementById('hcap').innerHTML='<b>'+document.getElementById('hrange').textContent+'</b>'+(t?'<small>'+t+'</small>':'')}).catch(()=>{});
     const day=new Date(a);day.setDate(a.getDate()+dayIdx);const dk=ymd(day);
     document.getElementById('hsub').textContent='Horaires du '+fr(day,{weekday:'long',day:'numeric',month:'long'});
-    const rows=await Promise.all(cities.map(async([name,id])=>{let sh=['—','—'];try{sh=await shab(id,a,b)}catch(e){}const lieu=/^c\d+$/.test(String(id))?String(id).slice(1):(await LIEUX)[id];if(lieu){try{const [z,fz,sz]=await Promise.all([zc(lieu,dk),zc(lieu,weekDay(day,5)),zc(lieu,weekDay(day,6))]);ZD[id]={z,dk};let cin=pick(fz,/Allumage|bougies/i),cout=pick(sz,/Fin du Chabbat|Fin de (la )?f[êe]te/i);
+    const rows=await Promise.all(cities.map(async([name,id])=>{let sh=['—','—'];try{sh=await shab(id,a,b)}catch(e){}const lieu=/^c\d+$/.test(String(id))?String(id).slice(1):(await LIEUX)[id];if(lieu){try{const [z,fz,sz]=await Promise.all([zc(lieu,dk),zc(lieu,weekDay(day,5)),zc(lieu,weekDay(day,6))]);ZD[id]={z,dk};let cin=pick(fz,/^(?!.*(?:Plag|au plus t[ôo]t)).*(?:Allumage|bougies)/i),cout=pick(sz,/Fin du Chabbat|Fin de (la )?f[êe]te/i);
         if(!cin||!cout){ /* entrée / sortie absentes du flux : repli sur l'API Hebcal */
           let geo=/^c\d+$/.test(String(id))?await geoOf(name):id;
           if(geo){try{const h=await shab(geo,a,b);if(!cin&&h[0]&&h[0]!=='—')cin=h[0];if(!cout&&h[1]&&h[1]!=='—')cout=h[1]}catch(e){}}}

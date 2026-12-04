@@ -142,7 +142,7 @@ export async function chabbat(v: Ville): Promise<Chabbat> {
       const sam = x && x.day ? x.day : ha ? ha.date.slice(0, 10) : '', ven = x && x.day ? veille(x.day) : ca ? ca.date.slice(0, 10) : '';
       if (x && x.day) { d.allumageJour = jourLong(ven); d.sortieJour = jourLong(sam); }
       const t = (day: string, re: RegExp) => zmanimChabad(lieu, day).then(z => { const i = z.items.find(y => re.test(y.label)); return i ? hmChabad(i.time) : null; }).catch(() => null);
-      const [a, b] = await Promise.all([ven ? t(ven, /Allumage|bougies/i) : null, sam ? t(sam, /Fin du Chabbat|Fin de (la )?f[êe]te/i) : null]);
+      const [a, b] = await Promise.all([ven ? t(ven, /^(?!.*(?:Plag|au plus t[ôo]t)).*(?:Allumage|bougies)/i) : null, sam ? t(sam, /Fin du Chabbat|Fin de (la )?f[êe]te/i) : null]);
       if (a) d.allumage = a; if (b) d.sortie = b;
     }
   } catch {}
