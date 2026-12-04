@@ -931,8 +931,14 @@ function salutation(c) {
   return 'Bonjour' + (pre ? ' ' + pre : '') + ',';
 }
 
+// Excuses jointes à UN envoi précis (clé d'envoi → texte). 4 déc 2026 : le mail du jeudi 3 déc donnait l'heure la plus tôt pour les bougies
+// de 'Hanouka (Plag Hamin'ha) à la place de l'entrée de Chabbat. Yarone : excuses seulement dans le rappel du vendredi 4 déc à midi.
+const EXCUSES_CHABBAT = {
+  'chabbat-rappel-2026-12-04': { sujet: 'Correction des horaires de Chabbat', texte: "Toutes nos excuses : dans notre mail d'hier soir, l'heure d'entrée de Chabbat n'était pas la bonne. Par erreur, c'est l'heure la plus tôt pour allumer les bougies de 'Hanouka qui était indiquée. Voici les bons horaires de ce soir.\n\nMerci beaucoup de votre confiance et de votre compréhension. Chabbat Chalom et 'Hanouka Saméa'h !" }
+};
 // email « horaires de la semaine » : tout à plat, filets dorés, deux colonnes entrée / sortie, Roch Hodech mis en avant
-function chabbatTemplate(city, wk, mode, contact) {
+function chabbatTemplate(city, wk, mode, contact, key = '') {
+  const exc = EXCUSES_CHABBAT[key];
   const { tz, ev } = wk;
   const can = ev.filter(e => e.kind === 'candles'), hav = ev.filter(e => e.kind === 'havdalah');
   const par = ev.find(e => e.kind === 'parasha'), fetes = ev.filter(e => e.kind === 'fete'), mev = ev.find(e => e.kind === 'mevarchim');
@@ -965,11 +971,11 @@ function chabbatTemplate(city, wk, mode, contact) {
     `<p class="ink" style="margin:0 0 2px;font-size:10px;line-height:1.4;color:#b9c2c4 !important;text-align:center;">Source : fr.chabad.org</p>`;
   const ytNow = mode === 'yomtov';
   const subject = ytNow ? `🕯️ Ce soir : allumage des bougies à ${firstCandle ? tmTxt(firstCandle, tz) : ''} — ${city[0]}`
-    : `Horaires de Chabbat — ${city[0]}${par ? ' · ' + par.title : ''}`;
+    : `${exc ? exc.sujet : 'Horaires de Chabbat'} — ${city[0]}${par ? ' · ' + par.title : ''}`;
   const intro = ytNow ? 'Ce soir, nous entrons dans la fête. Voici les horaires pour ' + city[0] + ' :'
     : `Voici les horaires de Chabbat${grp.length ? ' et des fêtes' : ''} de cette semaine pour ${city[0]} :`;
   return { subject, preheader: firstCandle ? `Allumage des bougies : ${fmtD(firstCandle.at, tz)} à ${tmTxt(firstCandle, tz)}` : 'Les horaires de la semaine',
-    title: 'Chabbat Chalom !', body: salutation(contact) + '\n\n' + intro, extraHtml: card,
+    title: 'Chabbat Chalom !', body: salutation(contact) + '\n\n' + (exc ? exc.texte + '\n\n' : '') + intro, extraHtml: card,
     extraCss: '@keyframes cb-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes cb-flame{0%{opacity:.72;transform:scale(.94)}100%{opacity:1;transform:scale(1.1)}}@keyframes cb-glow{0%,100%{opacity:.85}50%{opacity:1}}.cb-in{animation:cb-rise .8s ease both}.cb-in2{animation:cb-rise .8s .3s ease both}.cb-flame{display:inline-block;animation:cb-flame 1.3s ease-in-out infinite alternate}.cb-rh{animation:cb-glow 3s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.cb-in,.cb-in2,.cb-flame,.cb-rh{animation:none}}',
     buttonText: 'Changer de ville', buttonSmall: true, buttonUrl: (db.settings.publicUrl || '').replace(/\/$/, '') + '/horaires/' + (contact && contact.id && contact.id !== 'preview' && contact.id !== 'test' ? '?abo=' + encodeURIComponent(contact.id) : ''), color: '#1f6a72', accent: '#c4a24a' };
 }
@@ -977,7 +983,7 @@ function chabbatTemplate(city, wk, mode, contact) {
 async function sendChabbat(contact, key, mode, cache) {
   const city = cityOfContact(contact);
   const ck = city[1]; if (!cache[ck]) cache[ck] = await hebcalWeek(city);
-  const t = chabbatTemplate(city, cache[ck], mode, contact);
+  const t = chabbatTemplate(city, cache[ck], mode, contact, key);
   const rec = { id: uid(), at: now(), campaignId: 'chabbat', contactId: contact.id, email: contact.email, stepIndex: 0, templateId: key };
   try {
     const r = await brevoSend({ to: contact.email, toName: contact.firstName, subject: fill(t.subject, contact), html: renderEmail(t, contact, { campaignId: 'chabbat', templateId: key, sendId: rec.id }) });
@@ -991,15 +997,15 @@ async function chabbatJob(budget) {
   if (budget <= 0) return 0;
   const today = parisDay(Date.now()), h = parisHour();
   const wd = new Date(today + 'T12:00:00Z').getUTCDay(); // 0 = dimanche … 4 = jeudi
-  if (h < 10) return 0;   // jeudi : envoi principal dès 19 h ; vendredi : rappel dès 10 h
+  if (h < 10) return 0;   // jeudi : envoi principal dès 19 h ; vendredi : rappel à midi (Yarone, 4 déc 2026 : « tous les vendredis à midi »)
   const subs = db.contacts.filter(c => c.status === 'active' && (c.tags || []).map(x => x.toLowerCase()).includes('chabbat'));
   if (!subs.length) return 0;
   const got = new Set(db.sends.filter(x => x.status !== 'error').map(x => x.contactId + '|' + x.templateId));
   const cache = {}; let n = 0, errors = 0;
   const jobs = [];
-  // mail de la semaine : jeudi soir dès 19 h ; rappel le vendredi dès 10 h (jusqu'à 15 h)
+  // mail de la semaine : jeudi soir dès 19 h ; rappel le vendredi à midi (jusqu'à 15 h)
   if (wd === 4 && h >= 19) jobs.push({ key: 'chabbat-' + today, mode: 'weekly' });
-  if (wd === 5 && h < 15) jobs.push({ key: 'chabbat-rappel-' + today, mode: 'weekly' });
+  if (wd === 5 && h >= 12 && h < 15) jobs.push({ key: 'chabbat-rappel-' + today, mode: 'weekly' });
   jobs.push({ key: 'chabbat-fete-' + today, mode: 'yomtov', onlyIfEveToday: true });
   for (const job of jobs) {
     for (const c of subs) {
@@ -2564,6 +2570,6 @@ module.exports.chabadZmanim = chabadZmanim;
 module.exports.chabadTexte = chabadTexte;
 module.exports.campaignPlan = (id) => { const c = db.campaigns.find(x => x.id === id); return c ? { plan: campaignPlan(c), stats: campaignStats(c) } : null; };
 module.exports.sendChabbatTest = async (to, cityId, mode) => { const city = cityById(cityId); const dow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris' })).getDay(); const wk = await hebcalWeek(city, 8, (4 - dow + 7) % 7); /* un test se lit comme le mail du jeudi, même envoyé un autre jour */ const c = { id: 'test', firstName: 'Yarone', lastName: 'Jami', email: to, tags: ['civ:M'] }; const t = chabbatTemplate(city, wk, mode || 'weekly', c); const r = await brevoSend({ to, subject: '[TEST] ' + t.subject, html: renderEmail(t, c) }); return { subject: t.subject, result: r.simulated ? 'simulé (pas de clé Brevo)' : 'envoyé' }; };
-module.exports.chabbatHtml = async (cityId, mode) => { const city = cityById(cityId); const wk = await hebcalWeek(city); const c = { id: 'preview', firstName: 'Yarone', lastName: 'Jami', email: 'exemple@email.com', tags: ['civ:M'] }; const t = chabbatTemplate(city, wk, mode || 'weekly', c); return { subject: t.subject, html: renderEmail(t, c) }; };
+module.exports.chabbatHtml = async (cityId, mode, key) => { const city = cityById(cityId); const wk = await hebcalWeek(city); const c = { id: 'preview', firstName: 'Yarone', lastName: 'Jami', email: 'exemple@email.com', tags: ['civ:M'] }; const t = chabbatTemplate(city, wk, mode || 'weekly', c, key); return { subject: t.subject, html: renderEmail(t, c) }; };
 module.exports.forfait = { planDepuisCompte, joursAvant, dateLongue, alerteQuotaMail: (...a) => alerteQuotaMail(...a), alerteQuota: (...a) => alerteQuota(...a), quotaLocal: () => quotaLocal(), ensureForfait: () => ensureForfait(), seuils: () => alerteSeuils(), reserve: () => reserveCerfa() };
 module.exports.previewAll = { renderEmail: (...a) => renderEmail(...a), sendReset: (...a) => sendReset(...a), sendInvite: (...a) => sendInvite(...a), getDb: () => db, cities: () => CITIES.map(c => c[0]) };

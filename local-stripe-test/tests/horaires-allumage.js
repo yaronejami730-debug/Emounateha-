@@ -34,5 +34,11 @@ for (const f of FICHIERS) {
     ok(BONS.every(l => re.test(l)), f + ' ' + n + ' : la vraie ligne d\'allumage est toujours reconnue', BONS.filter(l => !re.test(l)));
   });
 }
+// Calendrier du mail Chabbat (Yarone, 4 déc 2026) : jeudi soir dès 19 h ; rappel CHAQUE vendredi à midi (pas avant)
+{ const src = fs.readFileSync(path.join(RACINE, 'server.js'), 'utf8');
+  ok(/if \(wd === 4 && h >= 19\) jobs\.push\(\{ key: 'chabbat-' \+ today/.test(src), 'mail Chabbat : jeudi soir dès 19 h');
+  ok(/if \(wd === 5 && h >= 12 && h < 15\) jobs\.push\(\{ key: 'chabbat-rappel-' \+ today/.test(src), 'mail Chabbat : rappel chaque vendredi à midi, jamais avant');
+  const exc = (src.match(/const EXCUSES_CHABBAT = \{([\s\S]*?)\n\};/) || [])[1] || '';
+  ok((exc.match(/'chabbat-[a-z-]*\d{4}-\d{2}-\d{2}'\s*:/g) || []).length === 1 && /'chabbat-rappel-2026-12-04'/.test(exc), 'mail d\'excuses : seulement le rappel du vendredi 4 déc 2026, aucun autre envoi', exc.slice(0, 200)); }
 console.log(pass + ' ok, ' + fail + ' échec');
 process.exit(fail ? 1 : 0);
