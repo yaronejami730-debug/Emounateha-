@@ -222,8 +222,15 @@
     }
     return (essais[k] = r);
   }
+  // la Hanou'car : une voiture dorée avec la hanoukia (dessin du Rambam, logo du site) sur le toit (Yarone, 4 déc 2026)
+  var HANOUCAR = '<span class="mk voiture hc"><img src="/hanouka/hanoukia.png?v=1" alt="" width="30" height="30"><svg viewBox="0 0 64 28" width="56" height="25" aria-hidden="true"><defs><linearGradient id="hcor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e3a1"/><stop offset=".55" stop-color="#e2c06a"/><stop offset="1" stop-color="#b8892f"/></linearGradient></defs>'
+    + '<path d="M6 19 L8 12 Q9.5 9 13 8.6 L20 8 L26 2.6 Q28 1 31 1 L44 1 Q47 1 49 3 L55 8.6 Q60 9.4 61.5 12.5 L62.5 19 Q62.5 21 60.5 21 L7.5 21 Q5.6 21 6 19 Z" fill="url(#hcor)" stroke="#fff3cf" stroke-width="1.2"/>'
+    + '<path d="M23.5 8.4 L28.4 3.6 Q29.4 2.8 31 2.8 L36.5 2.8 L36.5 8.4 Z M39 2.8 L44 2.8 Q46 2.8 47.2 4 L51.6 8.4 L39 8.4 Z" fill="#0e1b2b" opacity=".85"/>'
+    + '<circle cx="18" cy="21" r="5.4" fill="#0e1b2b" stroke="#e8cc7f" stroke-width="2"/><circle cx="18" cy="21" r="1.6" fill="#e8cc7f"/>'
+    + '<circle cx="50" cy="21" r="5.4" fill="#0e1b2b" stroke="#e8cc7f" stroke-width="2"/><circle cx="50" cy="21" r="1.6" fill="#e8cc7f"/>'
+    + '<circle cx="60" cy="14" r="1.6" fill="#fff8d8"/></svg></span>';
   function icone(p, etat, n) {
-    var txt = etat.indexOf('dans') === 0 ? n : etat === 'ok' ? '+' : etat === 'change' ? '↻' : etat === 'zig' ? '↯' : etat === 'loin' ? '×' : '<b>?</b>';
+    var txt = etat.indexOf('dans') === 0 ? n : MODE === 'suivre' ? '' : etat === 'ok' ? '+' : etat === 'change' ? '↻' : etat === 'zig' ? '↯' : etat === 'loin' ? '×' : '<b>?</b>';   // page de suivi : pas de croix ni de « + » (Yarone, 4 déc 2026)
     return L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22], html: '<span class="mk ' + etat + (p.grand ? ' grand' : '') + '"><i>' + txt + '</i></span>' });
   }
   var LIB = { dans: 'dans la tournée', 'dans retard': 'dans la tournée, en retard', ok: 's\'ajoute sans rien changer', change: 'possible, la tournée se réorganise', zig: 'possible, mais en zigzag', loin: 'impossible à l\'heure avec vos choix', conf: 'horaire à confirmer' };
@@ -248,7 +255,7 @@
       var fz = finActuelle();
       if (der && fz) { var tr = DEP.trajets[der + '>' + fz.id]; ligne(tr && tr[2] ? decoder(tr[2]) : [[PARID[der].lat, PARID[der].lon], [fz.lat, fz.lon]], '#8fa3b8', '1 9'); }
       if (fz && fz.id !== d.id) L.marker([fz.lat, fz.lon], { icon: L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22], html: '<span class="mk depart fin"><i>⚑</i></span>' }), title: 'Fin : ' + fz.nom, zIndexOffset: 900 }).addTo(calqueCircuit);
-      if (SUIVI.position && !estChauffeur()) L.marker([SUIVI.position.lat, SUIVI.position.lon], { icon: L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22], html: '<span class="mk voiture"><i>🚗</i></span>' }), title: 'La voiture d\'Émounatéha', zIndexOffset: 1300 }).addTo(calqueCircuit);
+      if (SUIVI.position && !estChauffeur()) L.marker([SUIVI.position.lat, SUIVI.position.lon], { icon: L.divIcon({ className: '', iconSize: [64, 64], iconAnchor: [32, 56], html: HANOUCAR }), title: 'La Hanou\'car d\'Émounatéha', zIndexOffset: 1300 }).addTo(calqueCircuit);
     }
     if (d && CH.pos) {
       L.marker([CH.pos.lat, CH.pos.lon], { icon: L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22], html: '<span class="mk moi"><i></i></span>' }), title: 'Votre position', zIndexOffset: 1200 }).addTo(calqueCircuit);

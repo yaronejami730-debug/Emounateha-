@@ -261,3 +261,8 @@ footer a{color:var(--or)}
 .mode-parade{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-height:48px;margin:12px auto 0;max-width:560px;padding:8px 16px;border-radius:999px;border:1px solid rgba(232,204,127,.35);background:rgba(232,204,127,.08);color:var(--or);text-decoration:none;font-weight:600;font-size:14.5px}
 .mode-parade small{color:var(--mut);font-weight:500;font-size:12px}
 .route .lim .chiffres,.route .pasavant .chiffres{margin-left:.3em}
+
+/* la Hanou'car sur la carte : voiture dorée + hanoukia sur le toit (4 déc 2026) */
+.mk.voiture.hc{width:64px;height:64px;flex-direction:column;justify-content:flex-end;gap:0;filter:drop-shadow(0 4px 8px rgba(0,0,0,.7)) drop-shadow(0 0 10px rgba(232,204,127,.45))}
+.mk.voiture.hc img{width:30px;height:30px;margin-bottom:-6px;position:relative;z-index:1}
+.mk.voiture.hc svg{display:block}
