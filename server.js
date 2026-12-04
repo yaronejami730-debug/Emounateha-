@@ -886,6 +886,11 @@ async function hebcalWeek(city, days = 8, shiftDays = 0) {
     else if (it.category === 'parashat') ev.push({ day, kind: 'parasha', title: clean(it.title).replace(/^Parachah?\s*/i, 'Parachat ') });
     else if (it.category === 'roshchodesh') ev.push({ day, kind: 'rh', title: clean(it.title).replace(/^Roch Hodech\s*/i, '') });
     else if (it.category === 'mevarchim') ev.push({ day, kind: 'mevarchim', title: clean(it.title).replace(/^Mevarchim Chodesh\s*/i, '') });
+    else if (it.category === 'holiday' && /Hanouk|Chanuk/i.test(clean(it.title).normalize('NFD').replace(/[\u0300-\u036f\u0331\u0332]/g, ''))) {
+      // 'Hanouka (Yarone, 4 déc 2026) : jamais mélangé avec Chabbat ; une ligne à part « Nerot de 'Hanouka » par soir d'allumage
+      const m = String(it.title).match(/(\d+)\s*Bougie/i);
+      if (m && String(it.date).length > 10) ev.push({ day, kind: 'nerot', n: +m[1], at: it.date });
+    }
     else if (it.category === 'holiday' && !SKIP_FETE.test(it.title)) {
       let t = clean(it.title).split(':')[0].replace(/\s*\(.*\)$/, '').trim();
       t = t.replace(/^Erev\s+(.+)$/i, 'Veille de $1');
@@ -915,6 +920,14 @@ async function hebcalWeek(city, days = 8, shiftDays = 0) {
       try {
         const z = await chabadZmanim(lieu, e.day, city[2]);
         const it = z.items.find(x => e.kind === 'candles' ? /^(?!.*(?:Plag|au plus t[ôo]t)).*(?:Allumage|bougies)/i.test(x.label) : /Fin du Chabbat|Fin de (la )?f[êe]te|Sortie|Havdala/i.test(x.label));
+        if (it && /^\d{1,2}:\d{2}$/.test(it.time)) e.txt = it.time;
+      } catch (err) { /* repli : horaire Hebcal */ }
+    }
+    for (const e of ev) {
+      if (e.kind !== 'nerot') continue;
+      try {
+        const z = await chabadZmanim(lieu, e.day, city[2]);
+        const it = z.items.find(x => /Hanouka/i.test(x.label));
         if (it && /^\d{1,2}:\d{2}$/.test(it.time)) e.txt = it.time;
       } catch (err) { /* repli : horaire Hebcal */ }
     }
@@ -967,7 +980,14 @@ function chabbatTemplate(city, wk, mode, contact, key = '') {
   for (const f of fetes) { const g = grp.find(x => x.title === f.title && (new Date(f.day) - new Date(x.days[x.days.length - 1])) <= 86400000 * 1.5); if (g) g.days.push(f.day); else grp.push({ title: f.title, days: [f.day] }); }
   const dTxt = g => g.days.length === 1 ? fmtD(g.days[0] + 'T12:00:00', tz) : cap1(new Date(g.days[0] + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', timeZone: tz })) + ' et ' + new Date(g.days[g.days.length - 1] + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz });
   const fl = grp.length ? hr + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + grp.map(f => `<tr><td style="padding:5px 8px;font-size:14px;color:#51666a;">${esc(dTxt(f))}</td><td style="padding:5px 8px;font-size:14px;font-weight:bold;color:${T};text-align:right;">🕎 ${esc(f.title)}</td></tr>`).join('') + '</table>' : '';
-  const card = head + sched + rh + fl + hr +
+  // Nerot de 'Hanouka : à part de Chabbat, seulement les soirs couverts par ce mail (jusqu'à la sortie de Chabbat affichée)
+  const finMail = (shown.length && shown[shown.length - 1].o && shown[shown.length - 1].o.day) || (shown.length && shown[shown.length - 1].i && shown[shown.length - 1].i.day) || '';
+  const ner = ev.filter(e => e.kind === 'nerot' && (!finMail || e.day <= finMail));
+  const quand = e => { const wd = new Date(e.day + 'T12:00:00Z').getUTCDay(), h = tmTxt(e, tz);
+    return wd === 5 ? 'à partir de ' + h + ', avant l\'allumage de Chabbat' : wd === 6 ? 'après la sortie de Chabbat, à partir de ' + h : 'à partir de ' + h; };
+  const nerot = ner.length ? hr + `<div style="text-align:center;font-family:Georgia,serif;font-size:18px;font-weight:bold;color:#b0902f;margin:0 0 6px;">🕎 Nerot de 'Hanouka</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">` +
+    ner.map(e => `<tr><td style="padding:5px 8px;font-size:14px;color:#51666a;">${esc(fmtD(e.day + 'T12:00:00', tz))} · ${e.n === 1 ? '1re' : e.n + 'e'} bougie</td><td style="padding:5px 8px;font-size:14px;font-weight:bold;color:${T};text-align:right;">${esc(quand(e)).replace(/(\d+) h (\d+)/g, '$1&nbsp;h&nbsp;$2')}</td></tr>`).join('') + '</table>' : '';
+  const card = head + sched + nerot + rh + fl + hr +
     `<p class="ink" style="margin:0 0 2px;font-size:10px;line-height:1.4;color:#b9c2c4 !important;text-align:center;">Source : fr.chabad.org</p>`;
   const ytNow = mode === 'yomtov';
   const subject = ytNow ? `🕯️ Ce soir : allumage des bougies à ${firstCandle ? tmTxt(firstCandle, tz) : ''} — ${city[0]}`

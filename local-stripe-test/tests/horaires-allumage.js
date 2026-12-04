@@ -40,5 +40,8 @@ for (const f of FICHIERS) {
   ok(/if \(wd === 5 && h >= 12 && h < 15\) jobs\.push\(\{ key: 'chabbat-rappel-' \+ today/.test(src), 'mail Chabbat : rappel chaque vendredi à midi, jamais avant');
   const exc = (src.match(/const EXCUSES_CHABBAT = \{([\s\S]*?)\n\};/) || [])[1] || '';
   ok((exc.match(/'chabbat-[a-z-]*\d{4}-\d{2}-\d{2}'\s*:/g) || []).length === 1 && /'chabbat-rappel-2026-12-04'/.test(exc), 'mail d\'excuses : seulement le rappel du vendredi 4 déc 2026, aucun autre envoi', exc.slice(0, 200)); }
+// 'Hanouka jamais mélangé avec Chabbat : une section à part « Nerot de 'Hanouka » dans le mail (Yarone, 4 déc 2026)
+{ const src = fs.readFileSync(path.join(RACINE, 'server.js'), 'utf8');
+  ok(/kind: 'nerot'/.test(src) && /Nerot de 'Hanouka/.test(src), 'mail Chabbat : allumage de \'Hanouka sur une ligne à part « Nerot de \'Hanouka », jamais à la place de l\'entrée de Chabbat'); }
 console.log(pass + ' ok, ' + fail + ' échec');
 process.exit(fail ? 1 : 0);
