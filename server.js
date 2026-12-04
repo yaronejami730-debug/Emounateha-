@@ -985,7 +985,7 @@ function chabbatTemplate(city, wk, mode, contact, key = '') {
   const ner = ev.filter(e => e.kind === 'nerot' && (!finMail || e.day <= finMail));
   const quand = e => { const wd = new Date(e.day + 'T12:00:00Z').getUTCDay(), h = tmTxt(e, tz);
     return wd === 5 ? 'à partir de ' + h + ', avant l\'allumage de Chabbat' : wd === 6 ? 'après la sortie de Chabbat, à partir de ' + h : 'à partir de ' + h; };
-  const nerot = ner.length ? hr + `<div style="text-align:center;font-family:Georgia,serif;font-size:18px;font-weight:bold;color:#b0902f;margin:0 0 6px;">🕎 Nerot de 'Hanouka</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">` +
+  const nerot = ner.length ? hr + `<div style="text-align:center;font-family:Georgia,serif;font-size:18px;font-weight:bold;color:#b0902f;margin:0 0 6px;">🕎 Nerot de 'Hanouka · <span dir="rtl" lang="he">נרות חנוכה</span></div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">` +
     ner.map(e => `<tr><td style="padding:5px 8px;font-size:14px;color:#51666a;">${esc(fmtD(e.day + 'T12:00:00', tz))} · ${e.n === 1 ? '1re' : e.n + 'e'} bougie</td><td style="padding:5px 8px;font-size:14px;font-weight:bold;color:${T};text-align:right;">${esc(quand(e)).replace(/(\d+) h (\d+)/g, '$1&nbsp;h&nbsp;$2')}</td></tr>`).join('') + '</table>' : '';
   const card = head + sched + nerot + rh + fl + hr +
     `<p class="ink" style="margin:0 0 2px;font-size:10px;line-height:1.4;color:#b9c2c4 !important;text-align:center;">Source : fr.chabad.org</p>`;
