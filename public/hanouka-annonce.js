@@ -21,6 +21,7 @@ css.textContent=
 '#hnband .t{font:700 13px/1 EmouFr,EmouHe,Inter,Georgia,serif;letter-spacing:.1em;color:#e4cd8a;text-transform:uppercase;white-space:nowrap}'+
 '#hnband .c{font:500 13px/1 Inter,system-ui,sans-serif;color:#fff;white-space:nowrap}#hnband .c b{color:#e4cd8a;font-weight:700}'+
 '#hnband .m{width:24px;height:24px;flex:none;object-fit:contain}'+
+'#hnband.hc{background:linear-gradient(180deg,#13243a 0%,#0a1420 100%);border-bottom:1px solid rgba(232,204,127,.45)}#hnband.hc .t{color:#e8cc7f}'+   /* Hanou\'car : nuit et or, comme la page de la tournée */
 '#hnband u{text-decoration:none;white-space:nowrap;border-radius:99px;padding:6px 14px;background:linear-gradient(180deg,#f3e08f 0%,#e8d078 42%,#d0a848 100%);border:1.5px solid #c4a24a;color:#1b2b2d;font:700 12px/1 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}'+
 '@media(max-width:340px){#hnband{gap:6px!important;padding:6px 8px!important;flex-wrap:wrap;justify-content:center}#hnband .t{font-size:10.5px!important;letter-spacing:.04em!important}#hnband .c{font-size:11px!important}#hnband u{padding:5px 9px!important;font-size:10.5px!important}}'+
 '@media(max-width:420px){#hnband{gap:8px;padding:7px 10px}#hnband .t{font-size:11.5px;letter-spacing:.07em}#hnband .c{font-size:12px}#hnband u{padding:6px 11px;font-size:11.5px}#hnband .m{width:22px;height:22px}}'+
@@ -36,7 +37,7 @@ css.textContent=
 document.head.appendChild(css);
 var flame='<img class="m" src="/hanouka/hanoukia.png?v=1" alt="" width="22" height="22">';
 /* bandeau permanent */
-var b=document.createElement('a');b.id='hnband';b.href=HC?'/tournee-de-hanouka/suivre':LINK;
+var b=document.createElement('a');b.id='hnband';if(HC)b.className='hc';b.href=HC?'/tournee-de-hanouka/suivre':LINK;
 b.innerHTML=HC?flame+'<span class="t">Hanouka</span><u>Suivre la Hanou’car</u>':flame+'<span class="t">Hanouka</span><span class="c">'+cnt+'</span><u>Offrir un colis</u>';
 function mountBand(){document.body.insertBefore(b,document.body.firstChild);
   /* bandeau toujours visible : la barre de menu se cale juste en dessous */
