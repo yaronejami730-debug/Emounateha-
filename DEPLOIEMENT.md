@@ -95,6 +95,13 @@ De « je lance la porte » à « le site en ligne est contrôlé » : **10 minut
 - Le CRM (back-office) n'est pas concerné.
 - **Attention au JavaScript** : quand le style est écrit dans un texte JavaScript entre apostrophes, écrire les noms de police sans apostrophes (`EmouFr,EmouHe,Inter,Georgia,serif`). Le 29 nov 2026, des apostrophes ajoutées ont cassé 6 scripts : la porte l'a bloqué. Depuis, elle vérifie la **syntaxe de tout le JavaScript** (`node scripts/verifier-syntaxe.js`), et le contrôle des téléphones met KO toute page qui a une **erreur JavaScript**.
 
+### Règle n° 7 — Les horaires de Chabbat = l'ENTRÉE de Chabbat, toujours (Yarone, 4 déc 2026)
+- L'heure d'allumage affichée (page Horaires, accueil, application) et envoyée (mail Chabbat) est **la ligne « Allumage des bougies » de l'entrée de Chabbat** du flux fr.chabad.org. Jamais une autre ligne qui contient aussi « allumage » ou « bougies ».
+- Panne du 4 déc 2026 : veille de Hanouka, Chabad a ajouté « Plag Hamin'ha | Allumage des bougies de 'Hanouka au plus tôt » (16 h 07) avant « Allumage des bougies » (16 h 37) ; le site prenait la première ligne et affichait **16 h 07**. Yarone : « une erreur qui ne doit plus jamais arriver ».
+- Règle du code : une ligne qui contient « Plag » ou « au plus tôt » n'est jamais l'allumage. Interdit de revenir à « première ligne qui contient Allumage ».
+- Contrôle automatique lancé par la porte : `local-stripe-test/tests/horaires-allumage.js` (le vrai flux de Paris du 4 déc 2026 doit donner 16:37, dans chacun des 4 fichiers qui choisissent l'heure).
+- À chaque déploiement, et **à chaque fête** (Hanouka, Pessa'h, Souccot, Roch Hachana…) : ouvrir la page Horaires et comparer l'allumage de Paris avec fr.chabad.org (« Allumage des bougies »). Au moindre écart : ne pas déployer, prévenir Yarone.
+
 ### Au moindre doute
 On ne déploie pas, on appelle Yarone et on explique.
 
@@ -149,6 +156,7 @@ Ce que la porte contrôle (voir `local-stripe-test/tests/`) :
 | `conjoint.js` (règle du 1er déc 2026) | **Reçu au nom de qui ?** Seulement la personne qui donne, son **conjoint** (mariage, PACS) ou sa société ; jamais un ami, un enfant, un parent. Un seul conjoint par compte, case « mon conjoint » obligatoire ; un ancien « proche » non confirmé est refusé avant tout paiement ; le reçu reste dans le compte de celui qui a donné : **plus aucun lien entre comptes** |
 | `connexion-code.js` (règle du 1er déc 2026) | **Connexion par code** : la personne choisit e-mail ou SMS (Brevo, expéditeur « Emounateha ») ; SMS seulement vers un numéro déjà enregistré sur le compte ; sans numéro ou SMS impossible → e-mail ; le code ouvre le compte |
 | `versements-cagnottes.js` | **Versements des cagnottes** (CRM, lecture du code seulement : le serveur du site travaille sur la base de production) : référence facultative EMOV<année>-<n°> créée quand on note le versement, avant le virement ; e-mail du bénéficiaire facultatif |
+| `horaires-allumage.js` (règle n° 7, 4 déc 2026) | **Horaires de Chabbat** : l'allumage pris dans le flux Chabad est toujours l'entrée de Chabbat (« Allumage des bougies »), jamais la ligne « Plag Hamin'ha / allumage de 'Hanouka au plus tôt » ; vrai flux de Paris du 4 déc 2026 → 16:37 dans le site, l'accueil, le mail Chabbat et l'application |
 | `pages-site.js` | Boutons de l'accueil (« Club ’Haï ») et de la page des colis (« Là où il y en a le plus besoin ») : présents, visibles, en or brillant (couleur du logo hébreu), sans animation, bons liens |
 
 #### Tous les parcours d'argent doivent être couverts — rien n'est « hors champ »
@@ -219,4 +227,5 @@ Le même commit **doit** contenir le test correspondant dans `local-stripe-test/
 - Dire « c'est bon » sans preuve.
 
 ## Journal des pannes (pour ne pas recommencer)
+- **4 déc 2026** : page Horaires (et mail Chabbat) à **16 h 07** au lieu de **16 h 37** pour l'entrée de Chabbat à Paris. Cause : veille de Hanouka, le flux Chabad avait une ligne « Plag Hamin'ha | Allumage des bougies de 'Hanouka au plus tôt » avant « Allumage des bougies », et le code prenait la première ligne contenant « Allumage ». Réparé dans les 4 fichiers ; règle n° 7 ; test `horaires-allumage.js` dans la porte.
 - **17 nov 2026** : le bouton « Rejoindre pour 18 € par mois » du Club ne faisait rien (le formulaire de don restait caché). Cause : en ajoutant le champ « Autre montant », 5 lignes voisines ont été supprimées par erreur (passage page d'accueil → formulaire, couleur de la barre, case « Afficher mon nom »). Les tests ne cliquaient pas sur le bouton. Réparé le jour même ; `tests/boutons-pages.js` et `scripts/verifier-apres-deploiement.js` ajoutés pour que cela ne se reproduise plus.
