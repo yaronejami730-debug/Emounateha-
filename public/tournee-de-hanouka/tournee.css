@@ -35,7 +35,7 @@ main{max-width:980px;margin:0 auto;padding:0 14px}
 @media(min-width:760px){.soirs{display:grid;grid-template-columns:repeat(6,1fr);overflow:visible}}
 .soir{flex:0 0 108px;scroll-snap-align:center;border:1px solid var(--filet);background:linear-gradient(180deg,var(--carte2),var(--carte));border-radius:18px;padding:10px 6px 9px;cursor:pointer;text-align:center;transition:transform .2s,border-color .2s,box-shadow .2s;min-height:44px}
 .soir:hover{border-color:var(--filet2)}
-.soir svg{display:block;margin:0 auto 6px;width:72px;height:26px;overflow:visible}
+.soir svg{display:block;margin:4px auto 6px;width:72px;height:40px;overflow:visible}
 .soir b{display:block;font-size:13px;letter-spacing:.06em;font-weight:800}
 .soir small{display:block;font-size:10.5px;color:var(--mut);margin-top:2px;letter-spacing:.04em}
 .soir[aria-selected=true]{border-color:var(--or);background:linear-gradient(180deg,#22344d,#152841);box-shadow:0 0 0 1px var(--or) inset,0 10px 30px rgba(201,164,76,.25);transform:translateY(-2px)}

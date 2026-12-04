@@ -18,13 +18,17 @@
     wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg>',
     maison: '⌂'
   };
-  function bougies(n) {   // petite hanoukia : 8 branches + chamach au centre ; n bougies allumées en partant de la droite
-    var reg = [0, 1, 2, 3, 5, 6, 7, 8], allu = reg.slice(8 - n), s = '<svg viewBox="0 0 72 26" aria-hidden="true">';
-    s += '<path d="M6 22h60" stroke="#c9a44c" stroke-width="1.6" stroke-linecap="round"/><path d="M36 22v3" stroke="#c9a44c" stroke-width="1.6"/>';
+  function bougies(n) {   // petite hanoukia du Rambam (branches droites en diagonale, comme le logo du site) ; chamach au centre ; n bougies allumées en partant de la droite
+    var reg = [0, 1, 2, 3, 5, 6, 7, 8], allu = reg.slice(8 - n), O = '#c9a44c', s = '<svg viewBox="0 0 72 40" aria-hidden="true">';
+    s += '<path d="M36 8V34" stroke="' + O + '" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="36" cy="35" rx="10" ry="2.3" fill="none" stroke="' + O + '" stroke-width="1.5"/>';
     for (var i = 0; i < 9; i++) {
-      var x = 4 + i * 8, ch = i === 4, y = ch ? 9 : 13, h = ch ? 13 : 9, on = ch || allu.indexOf(i) >= 0;
-      s += '<rect x="' + (x + 1.6) + '" y="' + y + '" width="2.8" height="' + h + '" rx=".8" fill="' + (on ? '#f4ead0' : '#5d6b79') + '"/>';
-      if (on) s += '<ellipse class="flamme" style="transform-origin:' + (x + 3) + 'px ' + (y - 1) + 'px" cx="' + (x + 3) + '" cy="' + (y - 3.2) + '" rx="1.7" ry="3"/>';
+      var x = 4 + i * 8 + 3, ch = i === 4, d = Math.abs(i - 4), on = ch || allu.indexOf(i) >= 0, top = ch ? 6 : 10;
+      if (!ch) s += '<path d="M' + x + ' ' + top + 'L36 ' + (10 + d * 5.4) + '" stroke="' + O + '" stroke-width="1.4" stroke-linecap="round"/>';
+      s += '<rect x="' + (x - 2.2) + '" y="' + (top - 2) + '" width="4.4" height="2.4" rx=".6" fill="' + O + '"/>';
+      if (on) {
+        s += '<rect x="' + (x - 1.1) + '" y="' + (top - 7) + '" width="2.2" height="5" rx=".6" fill="#f4ead0"/>';
+        s += '<ellipse class="flamme" style="transform-origin:' + x + 'px ' + (top - 8) + 'px" cx="' + x + '" cy="' + (top - 9.6) + '" rx="1.5" ry="2.6"/>';
+      }
     }
     return s + '</svg>';
   }
